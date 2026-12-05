@@ -61,8 +61,13 @@ func run():
     check(not player.start_attack(), "При отталкивании атака недоступна")
     player.request_dash(Vector2.RIGHT)
     check(player.dash_time == 0, "При отталкивании рывок недоступен")
-    yield(frames(8),"completed")
-    check(player.get_node("Pilot").rotation.x > 0.1, "Во время отталкивания виден наклон и пошатывание")
+    var max_pitch = 0.0
+    while player.car_recoil_time > 0.0:
+        yield(self,"physics_frame")
+        max_pitch = max(max_pitch, player.get_node("Pilot").rotation.x)
+        if max_pitch > 1.3:
+            break
+    check(max_pitch > 1.3, "Игрок падает почти горизонтально")
     player.view_pivot.global_transform.origin = player.global_transform.origin + Vector3.UP
     yield(shot("res://checks/car-knockback.png"),"completed")
     yield(frames(120),"completed")

@@ -81,7 +81,7 @@ func combat_tick(delta):
         attack_cooldown = 0.40
 
 func facing_forward():
-    return -$Pilot.global_transform.basis.z.normalized()
+    return global_transform.basis.xform(Vector3.FORWARD.rotated(Vector3.UP, $Pilot.facing_yaw)).normalized()
 
 func strike():
     var origin = global_transform.origin + Vector3.UP * 1.45
@@ -143,7 +143,7 @@ func disable_combat():
     block_time = 0.0
     stun_time = 0.0
     set_physics_process(false)
-    $Pilot.advance_walk(0.0, 1.0)
+    animate_walk(0.0, 1.0)
     animate_combat()
 
 func show_blood(from_position, height = 1.4):
@@ -158,9 +158,9 @@ func show_blood(from_position, height = 1.4):
 func face_point(point):
     var offset = global_transform.basis.xform_inv(point - global_transform.origin)
     var angle = atan2(-offset.x, -offset.z)
-    $Pilot.rotation.y = angle
+    $Pilot.facing_yaw = angle
     if has_node("BasicExosuit"):
-        $BasicExosuit.rotation.y = angle
+        $BasicExosuit.facing_yaw = angle
 
 func play_defeat(attacker):
     finisher_attacker = attacker
@@ -208,10 +208,16 @@ func combat_movement_scale():
         return 0.35
     return 1.0
 
+func animate_walk(distance, delta):
+    $Pilot.advance_walk(distance, delta)
+    if has_node("BasicExosuit"):
+        $BasicExosuit.advance_walk(distance, delta)
+
 func animate_combat():
     $Pilot.combat_pose(attack_time, hit_time, block_time, attack_kind,
             HIT_TIMES[attack_kind], ATTACK_DURATIONS[attack_kind])
     if has_node("BasicExosuit"):
+        $BasicExosuit.facing_yaw = $Pilot.facing_yaw
         $BasicExosuit.combat_pose(attack_time, hit_time, block_time, attack_kind,
                 HIT_TIMES[attack_kind], ATTACK_DURATIONS[attack_kind])
     if stun_time > 0.0:

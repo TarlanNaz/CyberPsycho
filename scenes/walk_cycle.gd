@@ -17,6 +17,11 @@ onready var rest_translation = translation
 const STRIDE_LENGTH = 2.3
 var phase = 0.0
 var weight = 0.0
+var facing_yaw = 0.0 setget set_facing_yaw
+
+func set_facing_yaw(angle):
+	facing_yaw = angle
+	rotation.y = angle
 
 func advance_walk(distance, delta):
 	translation = rest_translation
@@ -42,6 +47,7 @@ func combat_pose(attack_time, hit_time, block_time, kind = 1, contact_time = 0.4
 	var left_twist = 0.0
 	var right_twist = 0.0
 	var lean = 0.0
+	var body_turn = 0.0
 	if attack_time >= 0.0:
 		var windup_end = contact_time * 0.65
 		var extension = 0.0
@@ -58,11 +64,15 @@ func combat_pose(attack_time, hit_time, block_time, kind = 1, contact_time = 0.4
 			left = 0.65 - 0.35 * windup + 0.95 * extension
 			left_elbow = 1.7 * (1.0 - extension)
 		elif kind == 2:
-			left = 0.65 + 0.75 * extension
-			left_side = -0.2 - 0.75 * windup
-			left_twist = -0.7 * windup + 0.85 * extension
-			left_elbow = 1.7 - 0.6 * extension
-			right = 0.85
+			# Корпус начинает разворот раньше руки, стопы остаются опорой.
+			var drive = smoothstep(windup_end * 0.85, contact_time, attack_time)
+			var recovery = 1.0 - smoothstep(contact_time, duration, attack_time)
+			body_turn = (0.24 * windup - 0.58 * drive) * recovery
+			left = 0.65 + 0.40 * extension
+			left_side -= 0.72 * windup + 1.35 * extension
+			left_twist = 0.12 * windup - 0.42 * extension
+			left_elbow = 1.7 - 0.18 * extension
+			right += 0.18 * (windup + extension)
 		else:
 			right = 0.65 - 0.35 * windup + 0.95 * extension
 			right_elbow = 1.7 * (1.0 - extension)
@@ -95,6 +105,9 @@ func combat_pose(attack_time, hit_time, block_time, kind = 1, contact_time = 0.4
 	left_elbow_joint.rotation.x = left_elbow
 	right_elbow_joint.rotation.x = right_elbow
 	rotation.x = lean
+	rotation.y = facing_yaw + body_turn
+	left_hip.rotation.y = -body_turn * 0.8
+	right_hip.rotation.y = -body_turn * 0.8
 	rotation.z = 0.0
 
 func stun_pose(remaining):
@@ -194,6 +207,12 @@ func car_recover_pose(progress):
 	right_elbow_joint.rotation.x = left_elbow_joint.rotation.x
 	rotation.x = lerp(-0.18, 0.0, recover)
 
+func carry_kick_pose(elapsed):
+	var chamber = smoothstep(0.0, 0.14, elapsed) * (1.0 - smoothstep(0.14, 0.22, elapsed))
+	var extend = smoothstep(0.14, 0.22, elapsed) * (1.0 - smoothstep(0.22, 0.6, elapsed))
+	right_hip.rotation.x += 0.8 * chamber + 1.35 * extend
+	right_knee.rotation.x -= 1.35 * chamber + 0.12 * extend
+
 func kick_pose(progress):
 	reset_car_pose()
 	var p = clamp(progress, 0.0, 1.0)
@@ -218,15 +237,15 @@ func car_hand_anchor():
 
 func car_knockback_pose(progress):
 	reset_car_pose()
-	var recoil = sin(PI * clamp(progress, 0.0, 1.0))
-	var stagger = sin(progress * PI * 3.0) * recoil
-	rotation.x = 0.38 * recoil
-	rotation.z = 0.08 * stagger
-	left_shoulder.rotation.x = 0.65 + 0.75 * recoil
-	right_shoulder.rotation.x = left_shoulder.rotation.x
-	left_elbow_joint.rotation.x = 1.7 - 0.5 * recoil
+	var fall = smoothstep(0.0, 0.43, progress) * (1.0 - smoothstep(0.53, 1.0, progress))
+	var rise = smoothstep(0.53, 0.75, progress) * (1.0 - smoothstep(0.75, 1.0, progress))
+	rotation.x = 1.50 * fall
+	translation.y += 0.28 * fall * scale.y
+	left_shoulder.rotation.x = 0.65 + 0.55 * fall - 0.7 * rise
+	right_shoulder.rotation.x = 0.65 + 0.25 * fall - 0.7 * rise
+	left_elbow_joint.rotation.x = 1.7 - 0.9 * fall
 	right_elbow_joint.rotation.x = left_elbow_joint.rotation.x
-	left_hip.rotation.x = 0.35 * stagger
-	right_hip.rotation.x = -0.35 * stagger
-	left_knee.rotation.x = -0.3 * max(stagger, 0.0)
-	right_knee.rotation.x = -0.3 * max(-stagger, 0.0)
+	left_hip.rotation.x = 0.28 * fall + 0.36 * rise
+	right_hip.rotation.x = 0.45 * fall + 0.55 * rise
+	left_knee.rotation.x = -0.18 * fall - 0.75 * rise
+	right_knee.rotation.x = -0.3 * fall - 0.85 * rise

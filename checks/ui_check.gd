@@ -27,6 +27,23 @@ func screenshot(path):
     image.flip_y()
     image.save_png(path)
 
+func buttons(container):
+    var result = []
+    for child in container.get_children():
+        if child is Button:
+            result.append(child.text)
+        result += buttons(child)
+    return result
+
+func press(container, caption):
+    for child in container.get_children():
+        if child is Button and child.text == caption:
+            child.emit_signal("pressed")
+            return true
+        if press(child, caption):
+            return true
+    return false
+
 func run():
     arena = load("res://scenes/arena.tscn").instance()
     get_root().add_child(arena)
@@ -40,12 +57,32 @@ func run():
     boss = hud.boss
     check(paused and hud.mode == "menu", "Стартовое меню останавливает уровень")
     yield(screenshot("res://checks/menu.png"), "completed")
-    hud.show_help()
+    check(buttons(hud.content) == ["Играть", "Настройки", "Выход"], "Три кнопки на старте")
+    press(hud.content, "Настройки")
+    check(buttons(hud.content) == ["Управление", "Назад"], "Разделы настроек")
+    press(hud.content, "Управление")
     yield(screenshot("res://checks/help.png"), "completed")
-    hud.back_from_help()
-    hud.start_tutorial()
+    press(hud.content, "Назад")
+    check(hud.mode == "settings", "Возврат из управления в настройки")
+    press(hud.content, "Назад")
+    press(hud.content, "Играть")
+    check(buttons(hud.content) == ["1", "2", "Тренировка", "Назад"], "Выбор по номеру и вход в тренировку")
+    for number in ["2", "1"]:
+        press(hud.content, number)
+
+        var picture = hud.content.get_child(3).get_child(0)
+        check(hud.mode == "level" and picture is TextureRect and picture.texture != null and paused, "Карточка уровня " + number)
+        if number == "2":
+            press(hud.content, "Назад")
+    press(hud.content, "Начать с обучения")
+    check(hud.mode == "briefing" and paused, "Вступление парковки до начала игры")
+    press(hud.content, "Начать")
     yield(frame(), "completed")
     check(not paused and not boss.is_physics_processing(), "Обучение: враг ждёт, мир доступен")
+    if "menu_only" in OS.get_cmdline_args():
+        print("MENU_CHECK_FAILURES=", failures)
+        quit(failures)
+        return
     var start = player.global_transform.origin
     # Неверное направление не должно закрывать первую реплику.
     player.global_translate(Vector3.RIGHT * 0.5)
@@ -127,6 +164,7 @@ func run():
     player = current_scene.get_node("PlayerStart/Player")
     hud = player.get_node("HUD")
     boss = hud.boss
+    press(hud.content, "Начать")
     check(hud.mode == "play" and player.health == player.max_health and boss.health == boss.max_health, "Повтор пересоздаёт бой без меню со свежим здоровьем")
     boss.receive_hit(player, 10000)
     yield(create_timer(2.2), "timeout")
@@ -138,7 +176,11 @@ func run():
     player = current_scene.get_node("PlayerStart/Player")
     hud = player.get_node("HUD")
     hud.mobile = true
-    hud.start_tutorial()
+    press(hud.content, "Играть")
+    press(hud.content, "1")
+    press(hud.content, "Начать с обучения")
+    check(hud.mode == "briefing" and paused, "Вступление парковки до начала игры")
+    press(hud.content, "Начать")
     yield(frame(), "completed")
     yield(screenshot("res://checks/dialogue.png"), "completed")
     touch = player.get_node("HUD/TouchControls")
@@ -165,6 +207,7 @@ func run():
     yield(frame(), "completed")
     yield(frame(), "completed")
     hud = current_scene.get_node("PlayerStart/Player/HUD")
+    press(hud.content, "Начать")
     check(hud.mode == "play" and hud.step == 0 and hud.movement_step == 0, "Перезапуск обучения возвращает первый диалог")
     print("UI_CHECK_FAILURES=", failures)
     quit(failures)

@@ -33,7 +33,7 @@ func run():
         hud.pause_battle()
         var has_return = false
         for child in hud.content.get_children():
-            if child is Button and child.text == "Выйти из игры":
+            if child is Button and child.text == "Выход":
                 printerr("UNEXPECTED_EXIT_IN_PAUSE")
                 quit(1)
                 return
@@ -52,7 +52,7 @@ func run():
         quit()
         return
     for child in hud.content.get_children():
-        if child is Button and child.text == "Выйти из игры":
+        if child is Button and child.text == "Выход":
             var color = child.get_stylebox("normal").bg_color
             if color.r < color.g * 2 or color.r < color.b * 2:
                 printerr("EXIT_BUTTON_NOT_RED")

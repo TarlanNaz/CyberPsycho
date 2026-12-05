@@ -10,6 +10,10 @@ func _ready():
     $Drops.emitting = true
 
 func _process(delta):
+    var stopped = not get_tree().get_nodes_in_group("active_time_stop").empty()
+    $Drops.speed_scale = 0.0 if stopped else 1.0
+    if stopped:
+        return
     age += delta
     $Stain.scale = Vector3.ONE * min(1.0, 0.3 + age * 5.0)
     if age >= 2.4:

@@ -3,7 +3,9 @@ extends "res://scenes/fighter.gd"
 signal dashed
 
 const WALK_SPEED = 4.0
+const EXOSUIT_WALK_SPEED = 3.5
 const GRAVITY = 18.0
+const BASIC_EXOSUIT = preload("res://scenes/basic_exosuit.tscn")
 onready var view_pivot = $ViewPivot
 onready var camera = $ViewPivot/Camera
 onready var touch_controls = $HUD/TouchControls
@@ -22,10 +24,47 @@ var car_recoil_distance = 0.0
 var car_recoil_remaining = 0.0
 var recoil_car = null
 const CAR_RECOIL_DURATION = 0.6
+const GUARD_KICK_RECOIL_DURATION = 0.35
+var recoil_duration = CAR_RECOIL_DURATION
+
+const TIME_STOP_DURATION = 3.0
+const NEURAL_RECOVERY = 12.0
+var time_stop_left = 0.0
+var recovery_left = 0.0
+
+func activate_time_stop():
+    if get_tree().paused or $HUD.mode != "play" or not combat_enabled or stun_time > 0.0:
+        return
+    if time_stop_left > 0.0 or recovery_left > 0.0:
+        return
+    time_stop_left = TIME_STOP_DURATION
+    add_to_group("active_time_stop")
+
+func tick_implant(delta):
+    if time_stop_left > 0.0:
+        time_stop_left = max(0.0, time_stop_left - delta)
+        if time_stop_left == 0.0:
+            remove_from_group("active_time_stop")
+            recovery_left = NEURAL_RECOVERY
+    else:
+        recovery_left = max(0.0, recovery_left - delta)
 
 func _ready():
     ._ready()
     Input.set_mouse_mode(Input.MOUSE_MODE_VISIBLE)
+
+func equip_exosuit():
+    if has_node("BasicExosuit") or not combat_enabled:
+        return false
+    var suit = BASIC_EXOSUIT.instance()
+    suit.scale = $Pilot.scale
+    suit.facing_yaw = $Pilot.facing_yaw
+    suit.phase = $Pilot.phase
+    suit.weight = $Pilot.weight
+    add_child(suit)
+    strength += 2.0
+    animate_combat()
+    return true
 
 func _unhandled_input(event):
     if event is InputEventMouse and (event.device == -1 or OS.get_ticks_msec() < ignore_mouse_until):
@@ -57,16 +96,17 @@ func aim_at_screen(position):
     if point != null and car_recoil_time <= 0.0 and combat_enabled and stun_time <= 0.0 and attack_time < 0.0 and hit_time <= 0.0:
         var offset = point - global_transform.origin
         if Vector2(offset.x, offset.z).length() > 0.2:
-            $Pilot.rotation.y = atan2(-offset.x, -offset.z)
+            $Pilot.facing_yaw = atan2(-offset.x, -offset.z)
 
 func _physics_process(delta):
+    tick_implant(delta)
     combat_tick(delta)
     if not combat_enabled:
         return
     if car_recoil_time > 0.0:
-        var progress = 1.0 - car_recoil_time / CAR_RECOIL_DURATION
+        var progress = 1.0 - car_recoil_time / recoil_duration
         vertical_speed -= GRAVITY * delta
-        var speed = car_recoil_distance * 2.0 * (1.0 - progress) / CAR_RECOIL_DURATION
+        var speed = car_recoil_distance * 2.0 * (1.0 - progress) / recoil_duration
         var step = min(speed * delta, car_recoil_remaining)
         var safe_step = recoil_safe_distance(car_recoil_direction, step, recoil_car)
         var recoil_velocity = car_recoil_direction * safe_step / delta
@@ -75,9 +115,12 @@ func _physics_process(delta):
         vertical_speed = move_and_slide(recoil_velocity, Vector3.UP).y
         var travel = global_transform.origin - recoil_start
         car_recoil_remaining = max(0.0, car_recoil_remaining - Vector2(travel.x, travel.z).length())
-        $Pilot.advance_walk(0.0, delta)
-        $Pilot.car_knockback_pose(progress)
+        animate_walk(0.0, delta)
         car_recoil_time = max(0.0, car_recoil_time - delta)
+        var tilt_progress = 1.0 - car_recoil_time / recoil_duration
+        $Pilot.car_knockback_pose(tilt_progress)
+        if has_node("BasicExosuit"):
+            $BasicExosuit.car_knockback_pose(tilt_progress)
         return
     dash_time = max(0.0, dash_time - delta)
     dash_cooldown = max(0.0, dash_cooldown - delta)
@@ -99,11 +142,12 @@ func _physics_process(delta):
     if mouse_aim:
         aim_at_screen(get_viewport().get_mouse_position())
     elif facing != Vector2.ZERO and attack_time < 0.0 and hit_time <= 0.0 and stun_time <= 0.0:
-        $Pilot.rotation.y = lerp_angle($Pilot.rotation.y, atan2(-facing.x, -facing.y),
+        $Pilot.facing_yaw = lerp_angle($Pilot.facing_yaw, atan2(-facing.x, -facing.y),
                 min(12.0 * delta, 1.0))
 
     vertical_speed -= GRAVITY * delta
-    var velocity = movement * WALK_SPEED * combat_movement_scale()
+    var walk_speed = EXOSUIT_WALK_SPEED if has_node("BasicExosuit") else WALK_SPEED
+    var velocity = movement * walk_speed * combat_movement_scale()
     if dash_time > 0.0:
         velocity = dash_direction * 10.0
     if stun_time > 0.0:
@@ -114,7 +158,7 @@ func _physics_process(delta):
     vertical_speed = move_and_slide(velocity, Vector3.UP).y
     push_contacted_car(velocity, delta)
     var travel = global_transform.origin - start
-    $Pilot.advance_walk(Vector2(travel.x, travel.z).length(), delta)
+    animate_walk(Vector2(travel.x, travel.z).length(), delta)
     animate_combat()
 
 func request_dash(direction):
@@ -130,7 +174,9 @@ func start_attack():
         return false
     var started = .start_attack()
     if started and not mouse_aim and touch_aim.length() > 0.2:
-        $Pilot.rotation.y = atan2(-touch_aim.x, -touch_aim.y)
+        $Pilot.facing_yaw = atan2(-touch_aim.x, -touch_aim.y)
+        if has_node("BasicExosuit"):
+            $BasicExosuit.facing_yaw = $Pilot.facing_yaw
     return started
 
 func receive_car_hit(car, attacker, amount, direction):
@@ -153,13 +199,27 @@ func receive_car_hit(car, attacker, amount, direction):
         if free_distance > car_recoil_distance:
             car_recoil_direction = candidate
             car_recoil_distance = free_distance
+    start_recoil(car, CAR_RECOIL_DURATION)
+    touch_controls.notification(NOTIFICATION_PAUSED)
+    notification(NOTIFICATION_PAUSED)
+
+func receive_guard_kick(boss):
+    var outward = global_transform.origin - boss.global_transform.origin
+    outward.y = 0.0
+    car_recoil_direction = outward.normalized() if outward.length_squared() > 0.001 else boss.facing_forward()
+    attack_time = -1.0
+    car_recoil_distance = recoil_safe_distance(car_recoil_direction, 4.2, null)
+    stun_time = min(stun_time, GUARD_KICK_RECOIL_DURATION)
+    hit_time = min(hit_time, GUARD_KICK_RECOIL_DURATION)
+    start_recoil(null, GUARD_KICK_RECOIL_DURATION)
+
+func start_recoil(car, duration):
     car_recoil_remaining = car_recoil_distance
     recoil_car = car
     face_point(global_transform.origin - car_recoil_direction)
-    car_recoil_time = CAR_RECOIL_DURATION
+    recoil_duration = duration
+    car_recoil_time = duration
     dash_time = 0.0
-    touch_controls.notification(NOTIFICATION_PAUSED)
-    notification(NOTIFICATION_PAUSED)
 
 func recoil_safe_distance(direction, distance, car):
     if distance <= 0.001:

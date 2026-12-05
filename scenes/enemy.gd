@@ -10,6 +10,7 @@ export(bool) var counter_on_counter = false
 export(float, 0.0, 20.0) var dash_speed = 0.0
 export(float, 0.1, 1.0) var dash_duration = 0.2
 export(float, 0.1, 3.0) var dash_interval = 0.55
+export(float, 0.0, 1.0) var dash_recovery = 0.0
 
 onready var target = get_node_or_null(target_path)
 onready var navigator = $Navigator
@@ -47,6 +48,8 @@ func obstacle_toward_target():
     return hit.get("collider")
 
 func _physics_process(delta):
+    if get_tree().get_nodes_in_group("active_time_stop").size() > 0:
+        return
     enemy_tick(delta)
 
 func enemy_tick(delta):
@@ -129,8 +132,6 @@ func request_dash(goal):
     dash_direction = toward.normalized()
     dash_time = dash_duration
     dash_cooldown = dash_interval
+    if dash_recovery > 0.0:
+        attack_decision_in = max(attack_decision_in, dash_duration + dash_recovery)
     return true
-
-func animate_walk(distance, delta):
-    $Pilot.advance_walk(distance, delta)
-    $BasicExosuit.advance_walk(distance, delta)

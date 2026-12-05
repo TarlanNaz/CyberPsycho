@@ -31,7 +31,7 @@ static func label(parent, text, size = 18, color = Color("edf2f4")):
     parent.add_child(result)
     return result
 
-static func button(parent, text, target, method, primary = false):
+static func button(parent, text, target, method, primary = false, arguments = []):
     var result = Button.new()
     result.text = text
     result.rect_min_size.y = 52
@@ -45,7 +45,7 @@ static func button(parent, text, target, method, primary = false):
     result.add_color_override("font_color_hover", INK if primary else Color.white)
     result.add_color_override("font_color_pressed", INK if primary else Color.white)
     result.add_color_override("font_color_focus", INK if primary else Color.white)
-    result.connect("pressed", target, method)
+    result.connect("pressed", target, method, arguments)
     parent.add_child(result)
     return result
 

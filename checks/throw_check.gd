@@ -68,9 +68,30 @@ func run():
     car.pick_up(boss)
     boss.throw_recovery = -1.0
     boss.selected_car = car
-    boss.hit_time = 0.24
-    boss._physics_process(0.01)
-    check(car.holder == null and car.flying, "Попадание прерывает подъём и роняет машину")
+    car.global_transform.origin = Vector3(0,0,3)
+    boss.lift_time = 0.1
+    player.set_physics_process(false)
+    player.global_transform.origin = Vector3(0,0,-1.8)
+    player.face_point(boss.global_transform.origin)
+    var before = boss.health
+    player.strike()
+    check(boss.health < before and boss.guard_kick_time == 0, "Попадание наносит урон и вызывает ответ ногой")
+    boss._physics_process(1.0 / 60.0)
+    check(abs(car.global_transform.origin.y) < 0.01 and boss.guard_kick_time == 0, "Удар при захвате сохраняет высоту машины")
+    for i in range(240):
+        boss._physics_process(1.0 / 60.0)
+        if player.car_recoil_time > 0: break
+    check(car.holder == boss and player.car_recoil_time > 0, "Босс отталкивает игрока, удерживая машину")
+    var hold_height = boss.get_node("BasicExosuit").car_hand_anchor().y - 0.12
+    check(abs(car.global_transform.origin.y - hold_height) < 0.01, "Во время пинка машина остаётся на высоте кистей")
+    check(is_equal_approx(player.car_recoil_time, 0.35), "После пинка управление блокируется на 0,35 с")
+    player.set_physics_process(true)
+    var start = player.global_transform.origin
+    for i in range(150):
+        yield(self, "physics_frame")
+        boss._physics_process(1.0 / 60.0)
+        if car.flying: break
+    check(start.distance_to(player.global_transform.origin) > 1 and car.flying, "После отталкивания босс бросает ту же машину")
     car.flying = false
     car.holder = null
     car.pick_up(boss)

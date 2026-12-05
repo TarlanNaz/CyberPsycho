@@ -33,10 +33,18 @@ var throw_recovery = -1.0
 var pickup_relative_basis = Basis.IDENTITY
 var kick_approach_time = 0.0
 var kick_cooldown = 0.0
+var guard_kick_time = -1.0
+var guarded_throw = false
 
 func receive_hit(attacker, amount, allow_block = true):
     var before = health
-    var blocked = .receive_hit(attacker, amount, allow_block and throws_enabled)
+    var carrying = is_instance_valid(selected_car) and selected_car.holder == self
+    var blocked = .receive_hit(attacker, amount, allow_block and throws_enabled and not carrying)
+    if carrying and combat_enabled and health < before and attacker == target and allow_block:
+        hit_time = 0.0
+        if not guarded_throw:
+            guarded_throw = true
+            guard_kick_time = 0.0
     if allow_block and attacker == target and not blocked and health < before:
         full_hits += 1
         var was_enabled = throws_enabled
@@ -125,9 +133,20 @@ func enemy_tick(delta):
             pickup_origin = selected_car.global_transform
             pickup_relative_basis = global_transform.basis.inverse() * selected_car.global_transform.basis
         var distance_to_player = global_transform.origin.distance_to(target.global_transform.origin)
-        lift_time += delta
+        # Сначала доводим подъём до устойчивой позы с машиной над головой.
+        var kicking = guard_kick_time >= 0.0 and lift_time >= 1.15
+        if kicking:
+            if turn_with_car(target.global_transform.origin, delta):
+                var previous = guard_kick_time
+                guard_kick_time += delta
+                if previous < 0.22 and guard_kick_time >= 0.22 and distance_to_player <= attack_reach:
+                    target.receive_guard_kick(self)
+                if guard_kick_time >= 0.6:
+                    guard_kick_time = -1.0
+        else:
+            lift_time += delta
         var aimed = true
-        if lift_time >= 0.95:
+        if lift_time >= 0.95 and guard_kick_time < 0.0:
             aimed = turn_with_car(target.global_transform.origin, delta)
         if lift_time > 1.45 and not aimed:
             lift_time = 1.45
@@ -142,13 +161,15 @@ func enemy_tick(delta):
             apply_car_pose("lift_pose", clamp((lift_time - 0.25) / 0.7, 0.0, 1.0))
         else:
             apply_car_pose("car_throw_pose", extension)
+        if kicking and guard_kick_time >= 0.0:
+            apply_car_pose("carry_kick_pose", guard_kick_time)
         var hand_anchor = $BasicExosuit.car_hand_anchor() - Vector3.UP * 0.12
         var carry_position = pickup_origin.origin.linear_interpolate(hand_anchor, smoothstep(0.85, 1.15, lift_time))
         carry_position.y = lerp(pickup_origin.origin.y, hand_anchor.y, rise)
         selected_car.global_transform.origin = carry_position
         if lift_time >= 1.8:
             var goal = target.global_transform.origin
-            if distance_to_player < 4.5:
+            if distance_to_player < 4.5 and not guarded_throw:
                 var beyond = goal - global_transform.origin
                 beyond.y = 0
                 if beyond.length_squared() < 0.01:
@@ -188,6 +209,8 @@ func enemy_tick(delta):
                     return
                 if selected_car.pick_up(self):
                     lift_time = 0.0
+                    guarded_throw = false
+                    guard_kick_time = -1.0
 
                     pickup_car = selected_car
                     pickup_origin = selected_car.global_transform
@@ -270,8 +293,8 @@ func turn_with_car(point, delta):
 func face_throw_direction(point):
     var offset = get_parent().global_transform.basis.xform_inv(point - global_transform.origin)
     rotation.y = atan2(-offset.x, -offset.z)
-    $Pilot.rotation.y = 0.0
-    $BasicExosuit.rotation.y = 0.0
+    $Pilot.facing_yaw = 0.0
+    $BasicExosuit.facing_yaw = 0.0
 
 func disable_combat():
     drop_car()

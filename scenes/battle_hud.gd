@@ -1,18 +1,26 @@
 extends CanvasLayer
 
 const UI = preload("res://scenes/interface_style.gd")
+const TRAINING = preload("res://scenes/enemy_training.gd")
 onready var player = get_parent()
+var house = null
 var boss = null
+var training = null
+var opponent = null
+var opponent_label
+var player_label
 var finished = false
 var mode = "menu"
 var overlay
 var content
+var time_stop_filter = ColorRect.new()
+var implant_button
 var pause_button
+var equip_button
 var lesson_panel
 var lesson_title
 var lesson_quote
 var lesson_hint
-var objective
 var step = -1
 var step_origin = Vector3.ZERO
 var turn_origin = 0.0
@@ -33,11 +41,16 @@ func _ready():
     call_deferred("bind_fighters")
 
 func build_interface():
-    UI.label($BossVitals, "ПРОТИВНИК / ЭКЗОКОСТЮМ", 13, UI.MUTED)
-    var player_name = UI.label($PlayerVitals, "ПИЛОТ / БЕЗ КОСТЮМА", 13, UI.MUTED)
-    player_name.set_anchors_and_margins_preset(Control.PRESET_TOP_RIGHT)
-    objective = UI.label($TouchControls, "ПАРКОВКА  /  ПЕРВЫЙ БОЙ", 13, UI.GOLD)
-    objective.rect_position = Vector2(24, 82)
+    time_stop_filter.mouse_filter = Control.MOUSE_FILTER_IGNORE
+    time_stop_filter.material = ShaderMaterial.new()
+    time_stop_filter.material.shader = preload("res://scenes/time_stop.shader")
+    add_child(time_stop_filter)
+    move_child(time_stop_filter, 0)
+    time_stop_filter.set_anchors_and_margins_preset(Control.PRESET_WIDE)
+    time_stop_filter.hide()
+    opponent_label = UI.label($BossVitals, "ПРОТИВНИК / ЭКЗОКОСТЮМ", 13, UI.MUTED)
+    player_label = UI.label($PlayerVitals, "ПИЛОТ / БЕЗ КОСТЮМА", 13, UI.MUTED)
+    player_label.set_anchors_and_margins_preset(Control.PRESET_TOP_RIGHT)
     pause_button = UI.button($TouchControls, "", self, "pause_battle")
     pause_button.set_script(preload("res://scenes/pause_icon.gd"))
     pause_button.hint_tooltip = "Пауза"
@@ -47,8 +60,24 @@ func build_interface():
     # Кнопка паузы остаётся видимой и на ПК, где стики скрыты.
     $TouchControls.remove_child(pause_button)
     add_child(pause_button)
-    $TouchControls.remove_child(objective)
-    add_child(objective)
+    implant_button = UI.button($PlayerVitals, "", player, "activate_time_stop")
+    implant_button.set_script(preload("res://scenes/time_stop_icon.gd"))
+    implant_button.hint_tooltip = "Остановка времени (Q)"
+    implant_button.focus_mode = Control.FOCUS_NONE
+    implant_button.set_anchors_and_margins_preset(Control.PRESET_TOP_RIGHT)
+    implant_button.margin_left = -52
+    implant_button.margin_right = 0
+    implant_button.margin_top = 56
+    implant_button.margin_bottom = 108
+    equip_button = UI.button(self, "Надеть экзокостюм", self, "equip_house_exosuit", true)
+    equip_button.focus_mode = Control.FOCUS_NONE
+    equip_button.hint_tooltip = "Надеть экзокостюм (E)"
+    equip_button.set_anchors_and_margins_preset(Control.PRESET_CENTER_BOTTOM)
+    equip_button.margin_left = -138
+    equip_button.margin_right = 138
+    equip_button.margin_top = -86
+    equip_button.margin_bottom = -28
+    equip_button.hide()
     lesson_panel = PanelContainer.new()
     add_child(lesson_panel)
     lesson_panel.set_anchors_and_margins_preset(Control.PRESET_CENTER_BOTTOM)
@@ -93,55 +122,139 @@ func bind_fighters():
     player.connect("hit_received", self, "on_player_hit")
     player.connect("dashed", self, "on_player_dash")
     update_player_health(player.health, player.max_health)
+    var training_rooms = get_tree().get_nodes_in_group("enemy_training")
+    if not training_rooms.empty():
+        training = training_rooms[0]
+        bind_opponent(training.opponent)
+        opponent_label.text = training.opponent_name().to_upper()
+        start_battle()
+        return
     var bosses = get_tree().get_nodes_in_group("bosses")
     if not bosses.empty():
         boss = bosses[0]
-        boss.connect("health_changed", self, "update_boss_health")
-        boss.connect("defeated", self, "finish_battle", [true])
-        update_boss_health(boss.health, boss.max_health)
+        player.view_pivot.opponent = boss
+        bind_opponent(boss)
     else:
         $BossVitals.hide()
+    var houses = get_tree().get_nodes_in_group("tenement")
+    if not houses.empty():
+        house = houses[0]
+        show_briefing()
+        return
     if get_tree().has_meta("parking_start"):
         var start_mode = get_tree().get_meta("parking_start")
         get_tree().remove_meta("parking_start")
-        if start_mode == "tutorial":
-            start_tutorial()
-        else:
-            start_battle()
+        show_briefing(start_mode == "tutorial")
     else:
         show_menu()
+
+func bind_opponent(fighter):
+    opponent = fighter
+    opponent.connect("health_changed", self, "update_opponent_health")
+    opponent.connect("defeated", self, "finish_battle", [true])
+    update_opponent_health(opponent.health, opponent.max_health)
 
 func clear_content(kicker, title, subtitle):
     for child in content.get_children():
         content.remove_child(child)
         child.queue_free()
-    UI.label(content, kicker, 14, UI.GOLD)
+    if kicker != "":
+        UI.label(content, kicker, 14, UI.GOLD)
     UI.label(content, title, 40)
-    UI.label(content, subtitle, 17, UI.MUTED)
+    if subtitle != "":
+        UI.label(content, subtitle, 17, UI.MUTED)
     var separator = HSeparator.new()
     content.add_child(separator)
     overlay.show()
+    implant_button.hide()
     pause_button.hide()
+    equip_button.hide()
     lesson_panel.hide()
-    objective.hide()
     $PlayerVitals.hide()
     $BossVitals.hide()
 
 func show_menu():
     mode = "menu"
     freeze_world()
-    clear_content("ПЕРВЫЙ УРОВЕНЬ  /  01", "Парковка", "Ты без костюма. Напротив — противник в экзокостюме.")
-    var card = PanelContainer.new()
-    card.add_stylebox_override("panel", UI.box(Color("15232e")))
-    content.add_child(card)
-    var column = VBoxContainer.new()
-    card.add_child(column)
-    UI.label(column, "ОСВОЙ УПРАВЛЕНИЕ. ВЫДЕРЖИ БОЙ.", 14, UI.GOLD)
-    UI.label(column, "Противник объяснит основы — и проверит их в деле.", 17)
-    UI.button(content, "Начать с обучения", self, "start_tutorial", true).grab_focus()
-    UI.button(content, "Сразу в бой", self, "start_battle")
-    UI.button(content, "Управление", self, "show_help")
-    UI.danger_button(content, "Выйти из игры", self, "quit_game")
+    clear_content("", "CyberPsycho", "")
+    UI.button(content, "Играть", self, "show_levels", true).grab_focus()
+    UI.button(content, "Настройки", self, "show_settings")
+    UI.danger_button(content, "Выход", self, "quit_game")
+
+func show_settings():
+    mode = "settings"
+    clear_content("", "Настройки", "")
+    UI.button(content, "Управление", self, "show_help", true).grab_focus()
+    UI.button(content, "Назад", self, "show_menu")
+
+func show_levels():
+    mode = "levels"
+    clear_content("", "Уровни", "")
+    var row = HBoxContainer.new()
+    row.add_constant_override("separation", 12)
+    content.add_child(row)
+    for number in [1, 2]:
+        var button = UI.button(row, str(number), self, "show_level", false, [number])
+        button.rect_min_size.x = 84
+        if number == 1:
+            button.grab_focus()
+    UI.button(content, "Тренировка", self, "show_training")
+    UI.button(content, "Назад", self, "show_menu")
+
+func show_training():
+    mode = "training_select"
+    clear_content("", "Тренировка", "Выбери соперника для поединка.")
+    for index in range(TRAINING.OPPONENTS.size()):
+        var button = UI.button(content, TRAINING.OPPONENTS[index].name, self, "open_training", index == 0, [index])
+        if index == 0:
+            button.grab_focus()
+    UI.button(content, "Назад", self, "show_levels")
+
+func open_training(index):
+    reset_input()
+    get_tree().set_meta(TRAINING.SELECTION, index)
+    get_tree().paused = false
+    get_tree().change_scene("res://scenes/enemy_training.tscn")
+
+func show_level(number):
+    mode = "level"
+    var parking = number == 1
+    var title = "Парковка" if parking else "Жилой дом"
+    clear_content("УРОВЕНЬ %d" % number, title, "")
+    var row = HBoxContainer.new()
+    row.add_constant_override("separation", 24)
+    content.add_child(row)
+    var picture = TextureRect.new()
+    picture.expand = true
+    picture.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+    picture.rect_min_size = Vector2(320, 200)
+    picture.texture = preload("res://assets/menu/arena.png") if parking else preload("res://assets/menu/tenement.png")
+    row.add_child(picture)
+    var description = UI.label(row, "Между рядами машин тебя ждёт противник в экзокостюме. Победи его в бою." if parking else "Поднимись на третий этаж и найди экзокостюм в правой квартире.", 20)
+    description.rect_min_size.x = 300
+    description.autowrap = true
+    if parking:
+        UI.button(content, "Начать с обучения", self, "show_briefing", true, [true]).grab_focus()
+        UI.button(content, "Сразу в бой", self, "show_briefing")
+    else:
+        UI.button(content, "Начать уровень", self, "open_house", true).grab_focus()
+    UI.button(content, "Назад", self, "show_levels")
+
+func mission_tasks():
+    if house:
+        return ["Экзокостюм надет."] if player.has_node("BasicExosuit") else [
+            "Поднимись на третий этаж.", "Надень экзокостюм в правой квартире № 6."]
+    return ["Найди противника между рядами машин.", "Победи его в бою."]
+
+func show_briefing(tutorial = false):
+    mode = "briefing"
+    freeze_world()
+    clear_content("МИССИЯ 02" if house else "МИССИЯ 01", "Жилой дом" if house else "Парковка",
+            "В подъезде тихо. Лестница ведёт к квартирам наверху." if house else "Ты на парковке без костюма. Между машинами ждёт боец в экзокостюме.")
+    UI.label(content, "ЗАДАЧИ", 14, UI.GOLD)
+    for task in mission_tasks():
+        UI.label(content, "•  " + task, 19)
+    UI.button(content, "Начать", self, "start_tutorial" if tutorial else "start_battle", true).grab_focus()
 
 func freeze_world():
     reset_input()
@@ -156,10 +269,10 @@ func resume_world():
     overlay.hide()
     reset_input()
     get_tree().paused = false
+    implant_button.show()
     pause_button.show()
-    objective.show()
     $PlayerVitals.show()
-    $BossVitals.visible = is_instance_valid(boss)
+    $BossVitals.visible = is_instance_valid(opponent)
     $TouchControls.set_process_unhandled_input(true)
     $TouchControls.visible = mobile
     lesson_panel.visible = step >= 0
@@ -182,14 +295,16 @@ func start_battle():
     if is_instance_valid(boss):
         boss.set_physics_process(true)
     resume_world()
-    objective.text = "ПАРКОВКА  /  ПОБЕДИ ПРОТИВНИКА"
 
 func pause_battle():
     if mode != "play" or finished:
         return
     mode = "pause"
     freeze_world()
-    clear_content("ПАРКОВКА  /  ПАУЗА", "Передышка", "Бой продолжится с того же места.")
+    if training:
+        clear_content("ТРЕНИРОВКА  /  ПАУЗА", "Поединок", training.opponent_name())
+    else:
+        clear_content("ЖИЛОЙ ДОМ  /  ПАУЗА" if house else "ПАРКОВКА  /  ПАУЗА", "Задачи миссии", PoolStringArray(mission_tasks()).join("  •  "))
     UI.button(content, "Продолжить", self, "continue_battle", true).grab_focus()
     UI.button(content, "Управление", self, "show_help")
     if step >= 0:
@@ -202,6 +317,7 @@ func continue_battle():
     resume_world()
 
 func show_help():
+    mode = "pause_help" if mode == "pause" else "settings_help"
     clear_content("СПРАВКА  /  УПРАВЛЕНИЕ", "Держи направление", "Защита работает автоматически, пока ты смотришь на удар.")
     var row = HBoxContainer.new()
     row.add_constant_override("separation", 24)
@@ -223,13 +339,18 @@ func show_help():
     UI.button(content, "Назад", self, "back_from_help", true).grab_focus()
 
 func back_from_help():
-    if mode == "menu":
-        show_menu()
+    if mode == "settings_help":
+        show_settings()
     else:
         mode = "play"
         pause_battle()
 
 func return_to_menu():
+    if house or training:
+        get_tree().paused = false
+        clear_hit_effects()
+        get_tree().change_scene("res://scenes/arena.tscn")
+        return
     # Пересоздание уровня также сбрасывает здоровье, ИИ и этап обучения.
     retry()
 
@@ -238,14 +359,20 @@ func quit_game():
     get_tree().quit()
 
 func restart_level():
-    get_tree().set_meta("parking_start", "tutorial" if step >= 0 else "battle")
+    if training:
+        get_tree().set_meta(TRAINING.SELECTION, training.opponent_index)
+    elif not house:
+        get_tree().set_meta("parking_start", "tutorial" if step >= 0 else "battle")
     retry()
 
 func retry():
     get_tree().paused = false
+    clear_hit_effects()
+    get_tree().reload_current_scene()
+
+func clear_hit_effects():
     for effect in get_tree().get_nodes_in_group("hit_effects"):
         effect.queue_free()
-    get_tree().reload_current_scene()
 
 func _input(event):
     if event is InputEventScreenTouch:
@@ -256,14 +383,40 @@ func _input(event):
         last_device_mobile = mobile
         if step >= 0:
             update_lesson()
+    if mode == "play" and event is InputEventKey and event.scancode == KEY_Q and event.pressed and not event.echo:
+        player.activate_time_stop()
+        get_tree().set_input_as_handled()
+    if equip_button.visible:
+        var equip_key = event is InputEventKey and event.pressed and not event.echo \
+                and (event.scancode == KEY_E or event.physical_scancode == KEY_E)
+        var equip_touch = event is InputEventScreenTouch and event.pressed and equip_button.get_global_rect().has_point(event.position)
+        if equip_key or equip_touch:
+            equip_house_exosuit()
+            get_tree().set_input_as_handled()
     if event.is_action_pressed("ui_cancel"):
         get_tree().set_input_as_handled()
         if mode == "play":
             pause_battle()
+        elif mode in ["settings_help", "pause_help"]:
+            back_from_help()
+        elif mode in ["settings", "levels"]:
+            show_menu()
+        elif mode in ["level", "training_select"]:
+            show_levels()
         elif mode == "pause":
             continue_battle()
 
 func _process(delta):
+    equip_button.visible = mode == "play" and not get_tree().paused and is_instance_valid(house) and house.can_equip_exosuit()
+    if equip_button.visible:
+        equip_button.text = "Надеть экзокостюм" if mobile else "Надеть экзокостюм · E"
+    time_stop_filter.visible = mode == "play" and not get_tree().paused and player.time_stop_left > 0.0
+    if time_stop_filter.visible:
+        var elapsed = player.TIME_STOP_DURATION - player.time_stop_left
+        time_stop_filter.material.set_shader_param("elapsed", elapsed)
+        time_stop_filter.material.set_shader_param("strength", smoothstep(0.0, 0.18, player.time_stop_left))
+    if mode == "play":
+        implant_button.set_implant_state(player.time_stop_left, player.recovery_left, player.NEURAL_RECOVERY)
     if mode != "play" or get_tree().paused or step < 0:
         return
     lesson_elapsed += delta
@@ -280,17 +433,16 @@ func _process(delta):
                 advance_lesson()
             else:
                 update_lesson()
-    elif step == 1 and abs(wrapf(player.get_node("Pilot").rotation.y - turn_origin, -PI, PI)) > 0.65:
+    elif step == 1 and abs(wrapf(player.get_node("Pilot").facing_yaw - turn_origin, -PI, PI)) > 0.65:
         advance_lesson()
     elif step == 6 and lesson_elapsed > 6.0:
         step = -1
         lesson_panel.hide()
-        objective.text = "ПАРКОВКА  /  ПОБЕДИ ПРОТИВНИКА"
 
 func advance_lesson():
     step += 1
     lesson_elapsed = 0.0
-    turn_origin = player.get_node("Pilot").rotation.y
+    turn_origin = player.get_node("Pilot").facing_yaw
     if step == 4 and is_instance_valid(boss):
         boss.set_physics_process(true)
     update_lesson()
@@ -312,7 +464,6 @@ func update_lesson():
         var movement_quotes = ["«%s Для начала пройди влево.»" % opening, "«Уже лучше. А теперь вправо.»", "«Хорошо. Теперь пройди вверх.»", "«И обратно — вниз. Не стой столбом.»"]
         lesson_quote.text = movement_quotes[movement_step]
         lesson_hint.text = "Направление %d из 4  ·  %s" % [movement_step + 1, "Отклони левый джойстик " + names[movement_step] if mobile else "Нажми " + keys[movement_step]]
-    objective.text = "ОБУЧЕНИЕ  /  %s" % titles[step]
 
 func refresh_boss_lesson():
     if step == 4:
@@ -336,9 +487,14 @@ func update_player_health(current, maximum):
     $PlayerVitals/Bar.max_value = maximum
     $PlayerVitals/Bar.value = current
 
-func update_boss_health(current, maximum):
+func update_opponent_health(current, maximum):
     $BossVitals/Bar.max_value = maximum
     $BossVitals/Bar.value = current
+
+func equip_house_exosuit():
+    if mode == "play" and is_instance_valid(house) and house.equip_exosuit():
+        equip_button.hide()
+        player_label.text = "ПИЛОТ / ЭКЗОКОСТЮМ"
 
 func finish_battle(attacker, victory):
     if finished:
@@ -346,24 +502,28 @@ func finish_battle(attacker, victory):
     finished = true
     mode = "finishing"
     lesson_panel.hide()
+    implant_button.hide()
     pause_button.hide()
-    objective.hide()
     for fighter in get_tree().get_nodes_in_group("fighters"):
         fighter.disable_combat()
     reset_input()
     $TouchControls.set_process_unhandled_input(false)
     $TouchControls.hide()
-    var loser = boss if victory else player
+    var loser = opponent if victory else player
     yield(loser.play_defeat(attacker), "completed")
     mode = "result"
-    clear_content("ПАРКОВКА  /  ИТОГ БОЯ", "Босс побеждён" if victory else "Ты повержен", "Человек выстоял против машины." if victory else "Следи за замахом. Принимай удар в блок и отвечай.")
+    if training:
+        clear_content("ТРЕНИРОВКА  /  ИТОГ БОЯ", "Победа" if victory else "Ты повержен", training.opponent_name())
+    else:
+        clear_content("ПАРКОВКА  /  ИТОГ БОЯ", "Босс побеждён" if victory else "Ты повержен", "Человек выстоял против машины." if victory else "Следи за замахом. Принимай удар в блок и отвечай.")
+        if victory:
+            UI.button(content, "Продолжить · Жилой дом", self, "open_house")
     UI.button(content, "Повторить бой", self, "replay_battle", true).grab_focus()
     UI.button(content, "В главное меню", self, "return_to_menu")
 
 func replay_battle():
-    # Следующий экземпляр открывается сразу в бою через одноразовый флаг дерева.
-    get_tree().set_meta("parking_start", "battle")
-    retry()
+    step = -1
+    restart_level()
 
 func _notification(what):
     if what == MainLoop.NOTIFICATION_WM_FOCUS_OUT and mode == "play":
@@ -371,3 +531,8 @@ func _notification(what):
 
 
 
+
+func open_house():
+    reset_input()
+    get_tree().paused = false
+    get_tree().change_scene("res://scenes/tenement.tscn")

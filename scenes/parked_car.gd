@@ -9,6 +9,8 @@ export(float) var push_speed = 1.2
 const PUSH_CLEARANCE = 0.06
 
 func try_push(fighter, direction, inward_speed, delta):
+    if not get_tree().get_nodes_in_group("active_time_stop").empty():
+        return false
     if not available() or fighter.strength < required_strength:
         return false
     var step = direction * min(push_speed, inward_speed) * delta
@@ -53,6 +55,8 @@ func available():
     return holder == null and not flying and not sliding
 
 func pick_up(fighter):
+    if not get_tree().get_nodes_in_group("active_time_stop").empty():
+        return false
     if not available() or fighter.strength < required_strength:
         return false
     holder = fighter
@@ -75,6 +79,8 @@ func launch(goal):
     hit_fighters.clear()
 
 func kick(fighter, direction):
+    if not get_tree().get_nodes_in_group("active_time_stop").empty():
+        return false
     if not available() or fighter.strength < required_strength or direction.length_squared() < 0.01:
         return false
     thrower = fighter
@@ -149,6 +155,8 @@ func release_drop():
     flight_velocity = Vector3.DOWN
 
 func _physics_process(delta):
+    if get_tree().get_nodes_in_group("active_time_stop").size() > 0:
+        return
     if Engine.editor_hint:
         return
     update_moving_shadow()

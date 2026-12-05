@@ -1,0 +1,96 @@
+[gd_scene load_steps=11 format=2]
+
+[ext_resource path="res://scenes/enemy_training.gd" type="Script" id=1]
+[ext_resource path="res://scenes/player.tscn" type="PackedScene" id=2]
+
+[sub_resource type="NavigationMesh" id=1]
+vertices = PoolVector3Array( -7.3, 0, -6.3, 7.3, 0, -6.3, 7.3, 0, 6.3, -7.3, 0, 6.3 )
+polygons = [ PoolIntArray( 0, 1, 2 ), PoolIntArray( 0, 2, 3 ) ]
+
+[sub_resource type="SpatialMaterial" id=2]
+albedo_color = Color( 0.24, 0.3, 0.3, 1 )
+roughness = 0.9
+
+[sub_resource type="CubeMesh" id=3]
+material = SubResource( 2 )
+size = Vector3( 16, 0.4, 14 )
+
+[sub_resource type="BoxShape" id=4]
+extents = Vector3( 8, 0.2, 7 )
+
+[sub_resource type="SpatialMaterial" id=5]
+albedo_color = Color( 0.74, 0.55, 0.24, 1 )
+
+[sub_resource type="CubeMesh" id=6]
+material = SubResource( 5 )
+size = Vector3( 2, 2, 2 )
+
+[sub_resource type="BoxShape" id=7]
+extents = Vector3( 8, 0.62, 0.2 )
+
+[sub_resource type="BoxShape" id=8]
+extents = Vector3( 0.2, 0.62, 7 )
+
+[node name="EnemyTraining" type="NavigationMeshInstance" groups=["enemy_training"]]
+navmesh = SubResource( 1 )
+script = ExtResource( 1 )
+
+[node name="Floor" type="StaticBody" parent="."]
+translation = Vector3( 0, -0.2, 0 )
+
+[node name="Mesh" type="MeshInstance" parent="Floor"]
+mesh = SubResource( 3 )
+
+[node name="Collider" type="CollisionShape" parent="Floor"]
+shape = SubResource( 4 )
+
+[node name="NorthWall" type="StaticBody" parent="."]
+translation = Vector3( 0, 0.42, -7.18 )
+
+[node name="Collider" type="CollisionShape" parent="NorthWall"]
+shape = SubResource( 7 )
+
+[node name="Rail" type="MeshInstance" parent="NorthWall"]
+scale = Vector3( 8, 0.42, 0.2 )
+mesh = SubResource( 6 )
+
+[node name="SouthWall" type="StaticBody" parent="."]
+translation = Vector3( 0, 0.42, 7.18 )
+
+[node name="Collider" type="CollisionShape" parent="SouthWall"]
+shape = SubResource( 7 )
+
+[node name="Rail" type="MeshInstance" parent="SouthWall"]
+scale = Vector3( 8, 0.42, 0.2 )
+mesh = SubResource( 6 )
+
+[node name="WestWall" type="StaticBody" parent="."]
+translation = Vector3( -7.8, 0.42, 0 )
+
+[node name="Collider" type="CollisionShape" parent="WestWall"]
+shape = SubResource( 8 )
+
+[node name="Rail" type="MeshInstance" parent="WestWall"]
+scale = Vector3( 0.2, 0.42, 7 )
+mesh = SubResource( 6 )
+
+[node name="EastWall" type="StaticBody" parent="."]
+translation = Vector3( 7.8, 0.42, 0 )
+
+[node name="Collider" type="CollisionShape" parent="EastWall"]
+shape = SubResource( 8 )
+
+[node name="Rail" type="MeshInstance" parent="EastWall"]
+scale = Vector3( 0.2, 0.42, 7 )
+mesh = SubResource( 6 )
+
+[node name="OpponentStart" type="Position3D" parent="."]
+translation = Vector3( 0, 0.08, -3.4 )
+
+[node name="Player" parent="." instance=ExtResource( 2 )]
+translation = Vector3( 0, 0.08, 3.4 )
+
+[node name="Sun" type="DirectionalLight" parent="."]
+rotation_degrees = Vector3( -68, -28, 0 )
+light_energy = 1.15
+shadow_enabled = true

@@ -78,7 +78,7 @@ size = Vector3( 1.75, 1.85, 0.16 )
 background_mode = 1
 background_color = Color( 0.14, 0.18, 0.2, 1 )
 ambient_light_color = Color( 0.8, 0.87, 0.94, 1 )
-ambient_light_energy = 0.6
+ambient_light_energy = 0.4
 
 [node name="Arena" type="NavigationMeshInstance"]
 navmesh = ExtResource( 4 )

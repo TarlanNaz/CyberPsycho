@@ -5,6 +5,7 @@ const MENU = preload("res://scenes/menu_style.gd")
 const MENU_PHOTO = preload("res://scenes/menu_photo.gd")
 const PARKING_PHOTO = preload("res://assets/menu/arena.png")
 const TRAINING = preload("res://scenes/enemy_training.gd")
+const IMPLANTS = preload("res://scenes/implant_profiles.gd")
 onready var player = get_parent()
 var house = null
 var boss = null
@@ -129,6 +130,7 @@ func bind_fighters():
     var training_rooms = get_tree().get_nodes_in_group("enemy_training")
     if not training_rooms.empty():
         training = training_rooms[0]
+        player.apply_implant_profile(IMPLANTS.OPTIONS[IMPLANTS.current(get_tree())])
         bind_opponent(training.opponent)
         opponent_label.text = training.opponent_name().to_upper()
         start_battle()
@@ -180,7 +182,7 @@ func clear_content(kicker, title, subtitle, menu_screen = false):
     $PlayerVitals.hide()
     $BossVitals.hide()
 
-func show_menu(help_focused = false):
+func show_menu(focused = "Начать"):
     mode = "menu"
     freeze_world()
     clear_content("", "", "", true)
@@ -202,19 +204,41 @@ func show_menu(help_focused = false):
     column.alignment = BoxContainer.ALIGN_CENTER
     column.add_constant_override("separation", 8)
     row.add_child(column)
-    var play = MENU.button(column, "Начать", self, "show_levels", true)
-    var help = MENU.button(column, "Управление", self, "show_help")
+    MENU.button(column, "Начать", self, "show_levels", true)
+    MENU.button(column, "Управление", self, "show_help")
+    MENU.button(column, "Кастомизация", self, "show_customization")
     MENU.exit_button(column, self, "quit_game")
-    if help_focused:
-        help.grab_focus()
-    else:
-        play.grab_focus()
+    for button in column.get_children():
+        if button.text == focused:
+            button.grab_focus()
+            break
 
 func menu_column():
     var column = VBoxContainer.new()
     column.add_constant_override("separation", 8)
     MENU.frame(content).add_child(column)
     return column
+
+func show_customization(preview = -1):
+    mode = "customization"
+    var installed = IMPLANTS.current(get_tree())
+    var selected = installed if preview < 0 else preview
+    clear_content("", "Кастомизация", "Остановка времени · профиль для тренировки", true)
+    var column = menu_column()
+    UI.label(column, "Установлен: %s" % IMPLANTS.OPTIONS[installed].name, 16, MENU.TEAL)
+    for index in range(IMPLANTS.OPTIONS.size()):
+        var profile = IMPLANTS.OPTIONS[index]
+        var caption = "%s   ·   %d с действия / %d с восстановления" % [profile.name, profile.duration, profile.recovery]
+        var button = MENU.button(column, caption, self, "show_customization", index == selected, [index])
+        if index == selected:
+            button.grab_focus()
+    var confirm = MENU.button(column, "Подтвердить", self, "confirm_implant", false, [selected])
+    confirm.disabled = selected == installed
+    MENU.button(column, "Назад", self, "show_menu", false, ["Кастомизация"])
+
+func confirm_implant(index):
+    get_tree().set_meta(IMPLANTS.SELECTION, index)
+    show_menu("Кастомизация")
 
 func show_levels(selected = 1):
     mode = "levels"
@@ -374,7 +398,7 @@ func show_help():
 
 func back_from_help():
     if mode == "menu_help":
-        show_menu(true)
+        show_menu("Управление")
     else:
         mode = "play"
         pause_battle()
@@ -433,6 +457,8 @@ func _input(event):
             pause_battle()
         elif mode in ["menu_help", "pause_help"]:
             back_from_help()
+        elif mode == "customization":
+            show_menu("Кастомизация")
         elif mode == "levels":
             show_menu()
         elif mode == "level":
@@ -448,11 +474,11 @@ func _process(delta):
         equip_button.text = "Надеть экзокостюм" if mobile else "Надеть экзокостюм · E"
     time_stop_filter.visible = mode == "play" and not get_tree().paused and player.time_stop_left > 0.0
     if time_stop_filter.visible:
-        var elapsed = player.TIME_STOP_DURATION - player.time_stop_left
+        var elapsed = player.time_stop_duration - player.time_stop_left
         time_stop_filter.material.set_shader_param("elapsed", elapsed)
         time_stop_filter.material.set_shader_param("strength", smoothstep(0.0, 0.18, player.time_stop_left))
     if mode == "play":
-        implant_button.set_implant_state(player.time_stop_left, player.recovery_left, player.NEURAL_RECOVERY)
+        implant_button.set_implant_state(player.time_stop_left, player.recovery_left, player.neural_recovery)
     if mode != "play" or get_tree().paused or step < 0:
         return
     lesson_elapsed += delta

@@ -57,7 +57,7 @@ func run():
     boss = hud.boss
     check(paused and hud.mode == "menu", "Стартовое меню останавливает уровень")
     yield(screenshot("res://checks/menu.png"), "completed")
-    check(buttons(hud.content) == ["Начать", "Управление", "Выход"], "Кнопки главного меню")
+    check(buttons(hud.content) == ["Начать", "Управление", "Кастомизация", "Выход"], "Четыре кнопки главного меню")
     press(hud.content, "Управление")
     yield(screenshot("res://checks/help.png"), "completed")
     press(hud.content, "Назад")

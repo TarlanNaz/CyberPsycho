@@ -51,19 +51,19 @@ func run():
     if hud.mode == "pause":
         quit()
         return
-    for child in hud.content.get_children():
-        if child is Button and child.text == "Выход":
-            var color = child.get_stylebox("normal").bg_color
-            if color.r < color.g * 2 or color.r < color.b * 2:
-                printerr("EXIT_BUTTON_NOT_RED")
-                quit(1)
-                return
-            if child.get_global_rect().end.y > 600:
-                printerr("EXIT_BUTTON_CLIPPED")
-                quit(1)
-                return
-            print("EXIT_BUTTON_FOUND: ",hud.mode)
-            child.emit_signal("pressed")
-            return
-    printerr("EXIT_BUTTON_MISSING")
-    quit(1)
+    var button = hud.content.find_node("ExitButton", true, false)
+    if not button is Button or button.text != "Выход":
+        printerr("EXIT_BUTTON_MISSING")
+        quit(1)
+        return
+    var color = button.get_stylebox("normal").bg_color
+    if color.r < color.g * 2 or color.r < color.b * 2:
+        printerr("EXIT_BUTTON_NOT_RED")
+        quit(1)
+        return
+    if button.get_global_rect().end.y > 600:
+        printerr("EXIT_BUTTON_CLIPPED")
+        quit(1)
+        return
+    print("EXIT_BUTTON_FOUND: ", hud.mode)
+    button.emit_signal("pressed")

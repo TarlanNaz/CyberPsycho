@@ -1,6 +1,9 @@
 extends CanvasLayer
 
 const UI = preload("res://scenes/interface_style.gd")
+const MENU = preload("res://scenes/menu_style.gd")
+const MENU_PHOTO = preload("res://scenes/menu_photo.gd")
+const PARKING_PHOTO = preload("res://assets/menu/arena.png")
 const TRAINING = preload("res://scenes/enemy_training.gd")
 onready var player = get_parent()
 var house = null
@@ -11,6 +14,7 @@ var opponent_label
 var player_label
 var finished = false
 var mode = "menu"
+var level_number = 1
 var overlay
 var content
 var time_stop_filter = ColorRect.new()
@@ -154,17 +158,20 @@ func bind_opponent(fighter):
     opponent.connect("defeated", self, "finish_battle", [true])
     update_opponent_health(opponent.health, opponent.max_health)
 
-func clear_content(kicker, title, subtitle):
+func clear_content(kicker, title, subtitle, menu_screen = false):
     for child in content.get_children():
         content.remove_child(child)
         child.queue_free()
+    overlay.color = Color("0b1216") if menu_screen else Color(0.025, 0.045, 0.065, 0.88)
+    content.rect_min_size.x = 820 if menu_screen else 680
     if kicker != "":
-        UI.label(content, kicker, 14, UI.GOLD)
-    UI.label(content, title, 40)
+        UI.label(content, kicker, 14, MENU.TEAL if menu_screen else UI.GOLD)
+    if title != "":
+        UI.label(content, title, 40, MENU.PAPER if menu_screen else Color("edf2f4"))
     if subtitle != "":
         UI.label(content, subtitle, 17, UI.MUTED)
-    var separator = HSeparator.new()
-    content.add_child(separator)
+    if title != "" and not menu_screen:
+        content.add_child(HSeparator.new())
     overlay.show()
     implant_button.hide()
     pause_button.hide()
@@ -173,42 +180,68 @@ func clear_content(kicker, title, subtitle):
     $PlayerVitals.hide()
     $BossVitals.hide()
 
-func show_menu():
+func show_menu(settings_focused = false):
     mode = "menu"
     freeze_world()
-    clear_content("", "CyberPsycho", "")
-    UI.button(content, "Играть", self, "show_levels", true).grab_focus()
-    UI.button(content, "Настройки", self, "show_settings")
-    UI.danger_button(content, "Выход", self, "quit_game")
+    clear_content("", "", "", true)
+    UI.label(content, "CyberPsycho", 20, MENU.PAPER)
+
+    var row = HBoxContainer.new()
+    row.add_constant_override("separation", 28)
+    MENU.frame(content).add_child(row)
+    var photo = MENU_PHOTO.new()
+    photo.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+    row.add_child(photo)
+    photo.mount(PARKING_PHOTO, "АРЕНА   /   01", 306)
+
+    var column = VBoxContainer.new()
+    column.rect_min_size.x = 300
+    column.alignment = BoxContainer.ALIGN_CENTER
+    column.add_constant_override("separation", 8)
+    row.add_child(column)
+    UI.label(column, "ПОДПОЛЬНЫЙ ПОЕДИНОК", 15, MENU.TEAL)
+    UI.label(column, "БОЙ НА\nПАРКОВКЕ", 49, MENU.PAPER)
+    var play = MENU.button(column, "Играть", self, "show_levels", true)
+    var settings = MENU.button(column, "Настройки", self, "show_settings")
+    MENU.exit_button(column, self, "quit_game")
+    if settings_focused:
+        settings.grab_focus()
+    else:
+        play.grab_focus()
+
+func menu_column():
+    var column = VBoxContainer.new()
+    column.add_constant_override("separation", 8)
+    MENU.frame(content).add_child(column)
+    return column
 
 func show_settings():
     mode = "settings"
-    clear_content("", "Настройки", "")
-    UI.button(content, "Управление", self, "show_help", true).grab_focus()
-    UI.button(content, "Назад", self, "show_menu")
+    clear_content("", "Настройки", "", true)
+    var column = menu_column()
+    MENU.button(column, "Управление", self, "show_help", true).grab_focus()
+    MENU.button(column, "Назад", self, "show_menu", false, [true])
 
-func show_levels():
+func show_levels(selected = 1):
     mode = "levels"
-    clear_content("", "Уровни", "")
-    var row = HBoxContainer.new()
-    row.add_constant_override("separation", 12)
-    content.add_child(row)
-    for number in [1, 2]:
-        var button = UI.button(row, str(number), self, "show_level", false, [number])
-        button.rect_min_size.x = 84
-        if number == 1:
-            button.grab_focus()
-    UI.button(content, "Тренировка", self, "show_training")
-    UI.button(content, "Назад", self, "show_menu")
+    clear_content("", "Уровни", "", true)
+    var column = menu_column()
+    var parking = MENU.button(column, "1  /  Парковка", self, "show_level", false, [1])
+    var tenement = MENU.button(column, "2  /  Жилой дом", self, "show_level", false, [2])
+    var practice = MENU.button(column, "Тренировка", self, "show_training")
+    MENU.button(column, "Назад", self, "show_menu")
+    var options = [practice, parking, tenement]
+    options[selected].grab_focus()
 
 func show_training():
     mode = "training_select"
-    clear_content("", "Тренировка", "Выбери соперника для поединка.")
+    clear_content("", "Тренировка", "Выбери соперника для поединка.", true)
+    var column = menu_column()
     for index in range(TRAINING.OPPONENTS.size()):
-        var button = UI.button(content, TRAINING.OPPONENTS[index].name, self, "open_training", index == 0, [index])
+        var button = MENU.button(column, TRAINING.OPPONENTS[index].name, self, "open_training", index == 0, [index])
         if index == 0:
             button.grab_focus()
-    UI.button(content, "Назад", self, "show_levels")
+    MENU.button(column, "Назад", self, "show_levels", false, [0])
 
 func open_training(index):
     reset_input()
@@ -218,27 +251,32 @@ func open_training(index):
 
 func show_level(number):
     mode = "level"
+    level_number = number
     var parking = number == 1
     var title = "Парковка" if parking else "Жилой дом"
-    clear_content("УРОВЕНЬ %d" % number, title, "")
+    clear_content("УРОВЕНЬ %02d" % number, title, "", true)
     var row = HBoxContainer.new()
-    row.add_constant_override("separation", 24)
-    content.add_child(row)
-    var picture = TextureRect.new()
-    picture.expand = true
-    picture.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-    picture.rect_min_size = Vector2(320, 200)
-    picture.texture = preload("res://assets/menu/arena.png") if parking else preload("res://assets/menu/tenement.png")
-    row.add_child(picture)
-    var description = UI.label(row, "Между рядами машин тебя ждёт противник в экзокостюме. Победи его в бою." if parking else "Поднимись на третий этаж и найди экзокостюм в правой квартире.", 20)
-    description.rect_min_size.x = 300
+    row.add_constant_override("separation", 28)
+    MENU.frame(content).add_child(row)
+    var photo = MENU_PHOTO.new()
+    photo.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+    row.add_child(photo)
+    var texture = PARKING_PHOTO if parking else preload("res://assets/menu/tenement.png")
+    photo.mount(texture, "АРЕНА" if parking else "МЕСТО МИССИИ", 262)
+
+    var column = VBoxContainer.new()
+    column.rect_min_size.x = 300
+    column.alignment = BoxContainer.ALIGN_CENTER
+    column.add_constant_override("separation", 8)
+    row.add_child(column)
+    var description = UI.label(column, "Между рядами машин тебя ждёт противник в экзокостюме. Победи его в бою." if parking else "Поднимись на третий этаж и найди экзокостюм в правой квартире.", 20, MENU.PAPER)
     description.autowrap = true
     if parking:
-        UI.button(content, "Начать с обучения", self, "show_briefing", true, [true]).grab_focus()
-        UI.button(content, "Сразу в бой", self, "show_briefing")
+        MENU.button(column, "Начать с обучения", self, "show_briefing", true, [true]).grab_focus()
+        MENU.button(column, "Сразу в бой", self, "show_briefing")
     else:
-        UI.button(content, "Начать уровень", self, "open_house", true).grab_focus()
-    UI.button(content, "Назад", self, "show_levels")
+        MENU.button(column, "Начать уровень", self, "open_house", true).grab_focus()
+    MENU.button(column, "Назад", self, "show_levels", false, [number])
 
 func mission_tasks():
     if house:
@@ -318,14 +356,15 @@ func continue_battle():
 
 func show_help():
     mode = "pause_help" if mode == "pause" else "settings_help"
-    clear_content("СПРАВКА  /  УПРАВЛЕНИЕ", "Держи направление", "Защита работает автоматически, пока ты смотришь на удар.")
+    var from_settings = mode == "settings_help"
+    clear_content("СПРАВКА  /  УПРАВЛЕНИЕ", "Держи направление", "Защита работает автоматически, пока ты смотришь на удар.", from_settings)
     var row = HBoxContainer.new()
     row.add_constant_override("separation", 24)
     content.add_child(row)
     for device in ["ТЕЛЕФОН", "КЛАВИАТУРА И МЫШЬ"]:
         var panel = PanelContainer.new()
         panel.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-        panel.add_stylebox_override("panel", UI.box(Color("15232e")))
+        panel.add_stylebox_override("panel", MENU.box(MENU.SURFACE) if from_settings else UI.box(Color("15232e")))
         row.add_child(panel)
         var column = VBoxContainer.new()
         column.add_constant_override("separation", 12)
@@ -336,7 +375,8 @@ func show_help():
             UI.label(column, line, 16)
     UI.label(content, "Блок пропускает часть урона. После блока сразу ударь для контратаки.", 16, UI.MUTED)
     UI.label(content, "Рывок: отпусти направление между двумя быстрыми нажатиями. Пауза — Esc или кнопка сверху.", 14, UI.MUTED)
-    UI.button(content, "Назад", self, "back_from_help", true).grab_focus()
+    var back = MENU.button(content, "Назад", self, "back_from_help", true) if from_settings else UI.button(content, "Назад", self, "back_from_help", true)
+    back.grab_focus()
 
 func back_from_help():
     if mode == "settings_help":
@@ -399,10 +439,14 @@ func _input(event):
             pause_battle()
         elif mode in ["settings_help", "pause_help"]:
             back_from_help()
-        elif mode in ["settings", "levels"]:
+        elif mode == "settings":
+            show_menu(true)
+        elif mode == "levels":
             show_menu()
-        elif mode in ["level", "training_select"]:
-            show_levels()
+        elif mode == "level":
+            show_levels(level_number)
+        elif mode == "training_select":
+            show_levels(0)
         elif mode == "pause":
             continue_battle()
 

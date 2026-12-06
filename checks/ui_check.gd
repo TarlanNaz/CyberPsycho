@@ -66,13 +66,12 @@ func run():
     check(hud.mode == "settings", "Возврат из управления в настройки")
     press(hud.content, "Назад")
     press(hud.content, "Играть")
-    check(buttons(hud.content) == ["1", "2", "Тренировка", "Назад"], "Выбор по номеру и вход в тренировку")
-    for number in ["2", "1"]:
-        press(hud.content, number)
-
-        var picture = hud.content.get_child(3).get_child(0)
-        check(hud.mode == "level" and picture is TextureRect and picture.texture != null and paused, "Карточка уровня " + number)
-        if number == "2":
+    check(buttons(hud.content) == ["1  /  Парковка", "2  /  Жилой дом", "Тренировка", "Назад"], "Выбор по номеру и вход в тренировку")
+    for level in ["2  /  Жилой дом", "1  /  Парковка"]:
+        press(hud.content, level)
+        var picture = hud.content.find_node("LevelPhoto", true, false)
+        check(hud.mode == "level" and picture is TextureRect and picture.texture != null and paused, "Карточка уровня " + level)
+        if level.begins_with("2"):
             press(hud.content, "Назад")
     press(hud.content, "Начать с обучения")
     check(hud.mode == "briefing" and paused, "Вступление парковки до начала игры")
@@ -177,7 +176,7 @@ func run():
     hud = player.get_node("HUD")
     hud.mobile = true
     press(hud.content, "Играть")
-    press(hud.content, "1")
+    press(hud.content, "1  /  Парковка")
     press(hud.content, "Начать с обучения")
     check(hud.mode == "briefing" and paused, "Вступление парковки до начала игры")
     press(hud.content, "Начать")

@@ -1,6 +1,9 @@
 extends CanvasLayer
 
 const UI = preload("res://scenes/interface_style.gd")
+const MENU = preload("res://scenes/menu_style.gd")
+const MENU_PHOTO = preload("res://scenes/menu_photo.gd")
+const PARKING_PHOTO = preload("res://assets/menu/arena.png")
 const TRAINING = preload("res://scenes/enemy_training.gd")
 onready var player = get_parent()
 var house = null
@@ -154,17 +157,20 @@ func bind_opponent(fighter):
     opponent.connect("defeated", self, "finish_battle", [true])
     update_opponent_health(opponent.health, opponent.max_health)
 
-func clear_content(kicker, title, subtitle):
+func clear_content(kicker, title, subtitle, menu_screen = false):
     for child in content.get_children():
         content.remove_child(child)
         child.queue_free()
+    overlay.color = Color("0b1216") if menu_screen else Color(0.025, 0.045, 0.065, 0.88)
+    content.rect_min_size.x = 820 if menu_screen else 680
     if kicker != "":
         UI.label(content, kicker, 14, UI.GOLD)
-    UI.label(content, title, 40)
+    if title != "":
+        UI.label(content, title, 40)
     if subtitle != "":
         UI.label(content, subtitle, 17, UI.MUTED)
-    var separator = HSeparator.new()
-    content.add_child(separator)
+    if title != "":
+        content.add_child(HSeparator.new())
     overlay.show()
     implant_button.hide()
     pause_button.hide()
@@ -176,10 +182,27 @@ func clear_content(kicker, title, subtitle):
 func show_menu():
     mode = "menu"
     freeze_world()
-    clear_content("", "CyberPsycho", "")
-    UI.button(content, "Играть", self, "show_levels", true).grab_focus()
-    UI.button(content, "Настройки", self, "show_settings")
-    UI.danger_button(content, "Выход", self, "quit_game")
+    clear_content("", "", "", true)
+    UI.label(content, "CyberPsycho", 20, MENU.PAPER)
+
+    var row = HBoxContainer.new()
+    row.add_constant_override("separation", 28)
+    MENU.frame(content).add_child(row)
+    var photo = MENU_PHOTO.new()
+    photo.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+    row.add_child(photo)
+    photo.mount(PARKING_PHOTO, "АРЕНА   /   01", 306)
+
+    var column = VBoxContainer.new()
+    column.rect_min_size.x = 300
+    column.alignment = BoxContainer.ALIGN_CENTER
+    column.add_constant_override("separation", 8)
+    row.add_child(column)
+    UI.label(column, "ПОДПОЛЬНЫЙ ПОЕДИНОК", 15, MENU.TEAL)
+    UI.label(column, "БОЙ НА\nПАРКОВКЕ", 49, MENU.PAPER)
+    MENU.button(column, "Играть", self, "show_levels", true).grab_focus()
+    MENU.button(column, "Настройки", self, "show_settings")
+    MENU.exit_button(column, self, "quit_game")
 
 func show_settings():
     mode = "settings"

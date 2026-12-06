@@ -57,7 +57,7 @@ func screenshot(name):
     check(image.save_png(filename) == OK, "Снимок %s" % ProjectSettings.globalize_path(filename))
 
 func run():
-    change_scene("res://scenes/arena.tscn")
+    change_scene(ProjectSettings.get_setting("application/run/main_scene"))
     yield(self, "idle_frame")
     yield(self, "idle_frame")
     hud = current_scene.get_node("PlayerStart/Player/HUD")
@@ -65,7 +65,8 @@ func run():
     var boss_start = hud.boss.global_transform.origin
     print("Окно: ", OS.window_size, ", область: ", get_root().get_visible_rect().size)
 
-    yield(screen("menu", "Играть"), "completed")
+    yield(screen("menu", "Начать"), "completed")
+    check(hud.content.find_node("LevelPhoto", true, false) == null, "Афиша уровня отсутствует на главном экране")
     yield(screenshot("start"), "completed")
     key(KEY_ENTER)
     yield(screen("levels", "1  /  Парковка"), "completed")
@@ -90,21 +91,36 @@ func run():
     key(KEY_ESCAPE)
     yield(screen("levels", "Тренировка"), "completed")
     key(KEY_ESCAPE)
-    yield(screen("menu", "Играть"), "completed")
-    tap("Настройки")
-    yield(screen("settings", "Управление"), "completed")
+    yield(screen("menu", "Начать"), "completed")
     tap("Управление")
-    yield(screen("settings_help", "Назад"), "completed")
+    yield(screen("menu_help", "Назад"), "completed")
     yield(screenshot("help"), "completed")
     tap("Назад")
-    yield(screen("settings", "Управление"), "completed")
+    yield(screen("menu", "Управление"), "completed")
+
+    var standard = "Стандартный   ·   3 с действия / 12 с восстановления"
+    var quick = "Быстрый   ·   2 с действия / 8 с восстановления"
+    tap("Кастомизация")
+    yield(screen("customization", standard), "completed")
+    tap(quick)
+    yield(screen("customization", quick), "completed")
     key(KEY_ESCAPE)
-    yield(screen("menu", "Настройки"), "completed")
+    yield(screen("menu", "Кастомизация"), "completed")
+    key(KEY_ENTER)
+    yield(screen("customization", standard), "completed")
+    check(hud.IMPLANTS.current(self) == 0, "Возврат без подтверждения сохраняет стандартный профиль")
+    tap(quick)
+    yield(screen("customization", quick), "completed")
+    yield(screenshot("customization"), "completed")
+    tap("Подтвердить")
+    yield(screen("menu", "Кастомизация"), "completed")
+    check(hud.IMPLANTS.current(self) == 1, "Установлен быстрый профиль")
+
     check(hud.player.global_transform.origin == player_start and hud.boss.global_transform.origin == boss_start
             and hud.player.health == hud.player.max_health and hud.boss.health == hud.boss.max_health,
             "Позиции и здоровье бойцов не меняются при навигации")
 
-    tap("Играть")
+    tap("Начать")
     yield(screen("levels", "1  /  Парковка"), "completed")
     tap("Тренировка")
     yield(screen("training_select", hud.TRAINING.OPPONENTS[0].name), "completed")
@@ -114,6 +130,15 @@ func run():
     var training_hud = current_scene.get_node_or_null("Player/HUD")
     check(training_hud and not paused and training_hud.mode == "play" and training_hud.training.opponent_index == 0,
             "Касание запускает выбранного тренировочного соперника")
+    if training_hud:
+        key(KEY_Q)
+        yield(self, "idle_frame")
+        var training_player = training_hud.player
+        check(training_player.time_stop_left > 1.8 and training_player.time_stop_left <= 2.0,
+                "Быстрый профиль останавливает время на две секунды")
+        yield(create_timer(2.1), "timeout")
+        check(training_player.time_stop_left == 0.0 and training_player.recovery_left > 7.6 and training_player.recovery_left <= 8.0,
+                "Восстановление быстрого профиля занимает восемь секунд")
     key(KEY_ESCAPE)
     if training_hud:
         hud = training_hud
@@ -124,8 +149,8 @@ func run():
             yield(self, "idle_frame")
     hud = current_scene.get_node_or_null("PlayerStart/Player/HUD")
     if hud:
-        yield(screen("menu", "Играть"), "completed")
-        tap("Играть")
+        yield(screen("menu", "Начать"), "completed")
+        tap("Начать")
         yield(screen("levels", "1  /  Парковка"), "completed")
         tap("1  /  Парковка")
         yield(screen("level", "Начать с обучения"), "completed")
@@ -134,6 +159,8 @@ func run():
         tap("Начать")
         yield(self, "idle_frame")
         check(not paused and hud.mode == "play" and hud.step == 0, "Касание запускает обучение")
+        check(hud.player.time_stop_duration == 3.0 and hud.player.neural_recovery == 12.0,
+                "На сюжетной парковке действует стандартный профиль")
         if hud.mode == "play":
             hud.step = 4
             hud.update_lesson()

@@ -6,6 +6,7 @@ const WALK_SPEED = 4.0
 const EXOSUIT_WALK_SPEED = 3.5
 const GRAVITY = 18.0
 const BASIC_EXOSUIT = preload("res://scenes/basic_exosuit.tscn")
+const IMPLANT_PROFILES = preload("res://scenes/implant_profiles.gd")
 onready var view_pivot = $ViewPivot
 onready var camera = $ViewPivot/Camera
 onready var touch_controls = $HUD/TouchControls
@@ -27,17 +28,21 @@ const CAR_RECOIL_DURATION = 0.6
 const GUARD_KICK_RECOIL_DURATION = 0.35
 var recoil_duration = CAR_RECOIL_DURATION
 
-const TIME_STOP_DURATION = 3.0
-const NEURAL_RECOVERY = 12.0
+var time_stop_duration = IMPLANT_PROFILES.OPTIONS[0].duration
+var neural_recovery = IMPLANT_PROFILES.OPTIONS[0].recovery
 var time_stop_left = 0.0
 var recovery_left = 0.0
+
+func apply_implant_profile(profile):
+    time_stop_duration = profile.duration
+    neural_recovery = profile.recovery
 
 func activate_time_stop():
     if get_tree().paused or $HUD.mode != "play" or not combat_enabled or stun_time > 0.0:
         return
     if time_stop_left > 0.0 or recovery_left > 0.0:
         return
-    time_stop_left = TIME_STOP_DURATION
+    time_stop_left = time_stop_duration
     add_to_group("active_time_stop")
 
 func tick_implant(delta):
@@ -45,7 +50,7 @@ func tick_implant(delta):
         time_stop_left = max(0.0, time_stop_left - delta)
         if time_stop_left == 0.0:
             remove_from_group("active_time_stop")
-            recovery_left = NEURAL_RECOVERY
+            recovery_left = neural_recovery
     else:
         recovery_left = max(0.0, recovery_left - delta)
 

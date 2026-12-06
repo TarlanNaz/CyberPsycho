@@ -180,32 +180,33 @@ func clear_content(kicker, title, subtitle, menu_screen = false):
     $PlayerVitals.hide()
     $BossVitals.hide()
 
-func show_menu(settings_focused = false):
+func show_menu(help_focused = false):
     mode = "menu"
     freeze_world()
     clear_content("", "", "", true)
-    UI.label(content, "CyberPsycho", 20, MENU.PAPER)
 
     var row = HBoxContainer.new()
-    row.add_constant_override("separation", 28)
+    row.add_constant_override("separation", 36)
     MENU.frame(content).add_child(row)
-    var photo = MENU_PHOTO.new()
-    photo.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-    row.add_child(photo)
-    photo.mount(PARKING_PHOTO, "АРЕНА   /   01", 306)
+    var title = VBoxContainer.new()
+    title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+    title.rect_min_size.y = 308
+    title.alignment = BoxContainer.ALIGN_CENTER
+    title.add_constant_override("separation", 4)
+    row.add_child(title)
+    UI.label(title, "ГЛАВНОЕ МЕНЮ", 15, MENU.TEAL)
+    UI.label(title, "CyberPsycho", 62, MENU.PAPER)
 
     var column = VBoxContainer.new()
-    column.rect_min_size.x = 300
+    column.rect_min_size.x = 286
     column.alignment = BoxContainer.ALIGN_CENTER
     column.add_constant_override("separation", 8)
     row.add_child(column)
-    UI.label(column, "ПОДПОЛЬНЫЙ ПОЕДИНОК", 15, MENU.TEAL)
-    UI.label(column, "БОЙ НА\nПАРКОВКЕ", 49, MENU.PAPER)
-    var play = MENU.button(column, "Играть", self, "show_levels", true)
-    var settings = MENU.button(column, "Настройки", self, "show_settings")
+    var play = MENU.button(column, "Начать", self, "show_levels", true)
+    var help = MENU.button(column, "Управление", self, "show_help")
     MENU.exit_button(column, self, "quit_game")
-    if settings_focused:
-        settings.grab_focus()
+    if help_focused:
+        help.grab_focus()
     else:
         play.grab_focus()
 
@@ -214,13 +215,6 @@ func menu_column():
     column.add_constant_override("separation", 8)
     MENU.frame(content).add_child(column)
     return column
-
-func show_settings():
-    mode = "settings"
-    clear_content("", "Настройки", "", true)
-    var column = menu_column()
-    MENU.button(column, "Управление", self, "show_help", true).grab_focus()
-    MENU.button(column, "Назад", self, "show_menu", false, [true])
 
 func show_levels(selected = 1):
     mode = "levels"
@@ -253,7 +247,7 @@ func show_level(number):
     mode = "level"
     level_number = number
     var parking = number == 1
-    var title = "Парковка" if parking else "Жилой дом"
+    var title = "Бой на парковке" if parking else "Жилой дом"
     clear_content("УРОВЕНЬ %02d" % number, title, "", true)
     var row = HBoxContainer.new()
     row.add_constant_override("separation", 28)
@@ -262,7 +256,7 @@ func show_level(number):
     photo.size_flags_horizontal = Control.SIZE_EXPAND_FILL
     row.add_child(photo)
     var texture = PARKING_PHOTO if parking else preload("res://assets/menu/tenement.png")
-    photo.mount(texture, "АРЕНА" if parking else "МЕСТО МИССИИ", 262)
+    photo.mount(texture, "АРЕНА   /   01" if parking else "МЕСТО МИССИИ", 262)
 
     var column = VBoxContainer.new()
     column.rect_min_size.x = 300
@@ -355,16 +349,16 @@ func continue_battle():
     resume_world()
 
 func show_help():
-    mode = "pause_help" if mode == "pause" else "settings_help"
-    var from_settings = mode == "settings_help"
-    clear_content("СПРАВКА  /  УПРАВЛЕНИЕ", "Держи направление", "Защита работает автоматически, пока ты смотришь на удар.", from_settings)
+    var from_menu = mode == "menu"
+    mode = "menu_help" if from_menu else "pause_help"
+    clear_content("", "Управление", "Защита работает автоматически, пока ты смотришь на удар.", from_menu)
     var row = HBoxContainer.new()
     row.add_constant_override("separation", 24)
     content.add_child(row)
     for device in ["ТЕЛЕФОН", "КЛАВИАТУРА И МЫШЬ"]:
         var panel = PanelContainer.new()
         panel.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-        panel.add_stylebox_override("panel", MENU.box(MENU.SURFACE) if from_settings else UI.box(Color("15232e")))
+        panel.add_stylebox_override("panel", MENU.box(MENU.SURFACE) if from_menu else UI.box(Color("15232e")))
         row.add_child(panel)
         var column = VBoxContainer.new()
         column.add_constant_override("separation", 12)
@@ -375,12 +369,12 @@ func show_help():
             UI.label(column, line, 16)
     UI.label(content, "Блок пропускает часть урона. После блока сразу ударь для контратаки.", 16, UI.MUTED)
     UI.label(content, "Рывок: отпусти направление между двумя быстрыми нажатиями. Пауза — Esc или кнопка сверху.", 14, UI.MUTED)
-    var back = MENU.button(content, "Назад", self, "back_from_help", true) if from_settings else UI.button(content, "Назад", self, "back_from_help", true)
+    var back = MENU.button(content, "Назад", self, "back_from_help", true) if from_menu else UI.button(content, "Назад", self, "back_from_help", true)
     back.grab_focus()
 
 func back_from_help():
-    if mode == "settings_help":
-        show_settings()
+    if mode == "menu_help":
+        show_menu(true)
     else:
         mode = "play"
         pause_battle()
@@ -437,10 +431,8 @@ func _input(event):
         get_tree().set_input_as_handled()
         if mode == "play":
             pause_battle()
-        elif mode in ["settings_help", "pause_help"]:
+        elif mode in ["menu_help", "pause_help"]:
             back_from_help()
-        elif mode == "settings":
-            show_menu(true)
         elif mode == "levels":
             show_menu()
         elif mode == "level":

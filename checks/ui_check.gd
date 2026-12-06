@@ -57,15 +57,12 @@ func run():
     boss = hud.boss
     check(paused and hud.mode == "menu", "Стартовое меню останавливает уровень")
     yield(screenshot("res://checks/menu.png"), "completed")
-    check(buttons(hud.content) == ["Играть", "Настройки", "Выход"], "Три кнопки на старте")
-    press(hud.content, "Настройки")
-    check(buttons(hud.content) == ["Управление", "Назад"], "Разделы настроек")
+    check(buttons(hud.content) == ["Начать", "Управление", "Выход"], "Кнопки главного меню")
     press(hud.content, "Управление")
     yield(screenshot("res://checks/help.png"), "completed")
     press(hud.content, "Назад")
-    check(hud.mode == "settings", "Возврат из управления в настройки")
-    press(hud.content, "Назад")
-    press(hud.content, "Играть")
+    check(hud.mode == "menu", "Возврат из управления в главное меню")
+    press(hud.content, "Начать")
     check(buttons(hud.content) == ["1  /  Парковка", "2  /  Жилой дом", "Тренировка", "Назад"], "Выбор по номеру и вход в тренировку")
     for level in ["2  /  Жилой дом", "1  /  Парковка"]:
         press(hud.content, level)
@@ -175,7 +172,7 @@ func run():
     player = current_scene.get_node("PlayerStart/Player")
     hud = player.get_node("HUD")
     hud.mobile = true
-    press(hud.content, "Играть")
+    press(hud.content, "Начать")
     press(hud.content, "1  /  Парковка")
     press(hud.content, "Начать с обучения")
     check(hud.mode == "briefing" and paused, "Вступление парковки до начала игры")

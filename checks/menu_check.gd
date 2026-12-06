@@ -65,7 +65,8 @@ func run():
     var boss_start = hud.boss.global_transform.origin
     print("Окно: ", OS.window_size, ", область: ", get_root().get_visible_rect().size)
 
-    yield(screen("menu", "Играть"), "completed")
+    yield(screen("menu", "Начать"), "completed")
+    check(hud.content.find_node("LevelPhoto", true, false) == null, "Афиша уровня отсутствует на главном экране")
     yield(screenshot("start"), "completed")
     key(KEY_ENTER)
     yield(screen("levels", "1  /  Парковка"), "completed")
@@ -90,21 +91,17 @@ func run():
     key(KEY_ESCAPE)
     yield(screen("levels", "Тренировка"), "completed")
     key(KEY_ESCAPE)
-    yield(screen("menu", "Играть"), "completed")
-    tap("Настройки")
-    yield(screen("settings", "Управление"), "completed")
+    yield(screen("menu", "Начать"), "completed")
     tap("Управление")
-    yield(screen("settings_help", "Назад"), "completed")
+    yield(screen("menu_help", "Назад"), "completed")
     yield(screenshot("help"), "completed")
     tap("Назад")
-    yield(screen("settings", "Управление"), "completed")
-    key(KEY_ESCAPE)
-    yield(screen("menu", "Настройки"), "completed")
+    yield(screen("menu", "Управление"), "completed")
     check(hud.player.global_transform.origin == player_start and hud.boss.global_transform.origin == boss_start
             and hud.player.health == hud.player.max_health and hud.boss.health == hud.boss.max_health,
             "Позиции и здоровье бойцов не меняются при навигации")
 
-    tap("Играть")
+    tap("Начать")
     yield(screen("levels", "1  /  Парковка"), "completed")
     tap("Тренировка")
     yield(screen("training_select", hud.TRAINING.OPPONENTS[0].name), "completed")
@@ -124,8 +121,8 @@ func run():
             yield(self, "idle_frame")
     hud = current_scene.get_node_or_null("PlayerStart/Player/HUD")
     if hud:
-        yield(screen("menu", "Играть"), "completed")
-        tap("Играть")
+        yield(screen("menu", "Начать"), "completed")
+        tap("Начать")
         yield(screen("levels", "1  /  Парковка"), "completed")
         tap("1  /  Парковка")
         yield(screen("level", "Начать с обучения"), "completed")

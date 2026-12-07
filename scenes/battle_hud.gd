@@ -27,11 +27,9 @@ var lesson_title
 var lesson_quote
 var lesson_hint
 var step = -1
-var step_origin = Vector3.ZERO
 var turn_origin = 0.0
 var mobile = false
 var last_device_mobile = false
-var lesson_elapsed = 0.0
 var movement_step = 0
 var movement_progress = 0.0
 var previous_position = Vector3.ZERO
@@ -133,8 +131,11 @@ func bind_fighters():
         training = training_rooms[0]
         player.apply_implant_profile(IMPLANTS.OPTIONS[IMPLANTS.current(get_tree())])
         bind_opponent(training.opponent)
-        opponent_label.text = training.opponent_name().to_upper()
-        start_battle()
+        opponent_label.text = "СПАРРИНГ-ПАРТНЁР" if training.is_guided() else training.opponent_name().to_upper()
+        if training.is_guided():
+            start_tutorial()
+        else:
+            start_battle()
         return
     var bosses = get_tree().get_nodes_in_group("bosses")
     if not bosses.empty():
@@ -149,9 +150,8 @@ func bind_fighters():
         show_briefing()
         return
     if get_tree().has_meta("parking_start"):
-        var start_mode = get_tree().get_meta("parking_start")
         get_tree().remove_meta("parking_start")
-        show_briefing(start_mode == "tutorial")
+        show_briefing()
     else:
         show_menu()
 
@@ -255,12 +255,11 @@ func show_levels(selected = 1):
 
 func show_training():
     mode = "training_select"
-    clear_content("", "Тренировка", "Выбери соперника для поединка.", true)
+    clear_content("", "Тренировка", "Пройди обучение или выбери соперника для свободного поединка.", true)
     var column = menu_column()
+    MENU.button(column, "Обучение", self, "open_training", true, [TRAINING.GUIDED_LESSON]).grab_focus()
     for index in range(TRAINING.OPPONENTS.size()):
-        var button = MENU.button(column, TRAINING.OPPONENTS[index].name, self, "open_training", index == 0, [index])
-        if index == 0:
-            button.grab_focus()
+        MENU.button(column, TRAINING.OPPONENTS[index].name, self, "open_training", false, [index])
     MENU.button(column, "Назад", self, "show_levels", false, [0])
 
 func open_training(index):
@@ -292,7 +291,7 @@ func show_level(number):
     var description = UI.label(column, "Между рядами машин тебя ждёт противник в экзокостюме. Победи его в бою." if parking else "Поднимись на третий этаж и найди экзокостюм в правой квартире.", 20, MENU.PAPER)
     description.autowrap = true
     if parking:
-        MENU.button(column, "Начать с обучения", self, "show_briefing", true, [true]).grab_focus()
+        MENU.button(column, "Начать с обучения", self, "open_training", true, [TRAINING.GUIDED_LESSON]).grab_focus()
         MENU.button(column, "Сразу в бой", self, "show_briefing")
     else:
         MENU.button(column, "Начать уровень", self, "open_house", true).grab_focus()
@@ -304,7 +303,7 @@ func mission_tasks():
             "Поднимись на третий этаж.", "Надень экзокостюм в правой квартире № 6."]
     return ["Найди противника между рядами машин.", "Победи его в бою."]
 
-func show_briefing(tutorial = false):
+func show_briefing():
     mode = "briefing"
     freeze_world()
     clear_content("МИССИЯ 02" if house else "МИССИЯ 01", "Жилой дом" if house else "Парковка",
@@ -312,7 +311,7 @@ func show_briefing(tutorial = false):
     UI.label(content, "ЗАДАЧИ", 14, UI.GOLD)
     for task in mission_tasks():
         UI.label(content, "•  " + task, 19)
-    UI.button(content, "Начать", self, "start_tutorial" if tutorial else "start_battle", true).grab_focus()
+    UI.button(content, "Начать", self, "start_battle", true).grab_focus()
 
 func freeze_world():
     reset_input()
@@ -338,21 +337,33 @@ func resume_world():
 func start_tutorial():
     mode = "play"
     step = 0
-    step_origin = player.global_transform.origin
-    previous_position = step_origin
+    previous_position = player.global_transform.origin
     movement_step = 0
     movement_progress = 0.0
-    if is_instance_valid(boss):
-        boss.set_physics_process(false)
+    opponent.set_physics_process(false)
     update_lesson()
     resume_world()
 
 func start_battle():
     mode = "play"
     step = -1
-    if is_instance_valid(boss):
-        boss.set_physics_process(true)
     resume_world()
+
+func finish_tutorial():
+    mode = "training_complete"
+    step = -1
+    freeze_world()
+    clear_content("ТРЕНИРОВКА", "Обучение завершено", "Ты готов к бою на парковке.")
+    UI.button(content, "Перейти на парковку", self, "open_parking", true).grab_focus()
+    UI.button(content, "Повторить обучение", self, "restart_level")
+    UI.button(content, "В главное меню", self, "return_to_menu")
+
+func open_parking():
+    reset_input()
+    get_tree().set_meta("parking_start", true)
+    get_tree().paused = false
+    clear_hit_effects()
+    get_tree().change_scene("res://scenes/arena.tscn")
 
 func pause_battle():
     if mode != "play" or finished:
@@ -360,13 +371,15 @@ func pause_battle():
     mode = "pause"
     freeze_world()
     if training:
-        clear_content("ТРЕНИРОВКА  /  ПАУЗА", "Поединок", training.opponent_name())
+        var title = "Обучение" if training.is_guided() else "Поединок"
+        var subtitle = "" if training.is_guided() else training.opponent_name()
+        clear_content("ТРЕНИРОВКА  /  ПАУЗА", title, subtitle)
     else:
         clear_content("ЖИЛОЙ ДОМ  /  ПАУЗА" if house else "ПАРКОВКА  /  ПАУЗА", "Задачи миссии", PoolStringArray(mission_tasks()).join("  •  "))
     UI.button(content, "Продолжить", self, "continue_battle", true).grab_focus()
     UI.button(content, "Управление", self, "show_help")
     if step >= 0:
-        UI.button(content, "Пропустить обучение", self, "start_battle")
+        UI.button(content, "Пропустить обучение", self, "open_parking")
     UI.button(content, "Начать заново", self, "restart_level")
     UI.button(content, "В главное меню", self, "return_to_menu")
 
@@ -420,9 +433,9 @@ func quit_game():
 
 func restart_level():
     if training:
-        get_tree().set_meta(TRAINING.SELECTION, training.opponent_index)
+        get_tree().set_meta(TRAINING.SELECTION, training.selection)
     elif not house:
-        get_tree().set_meta("parking_start", "tutorial" if step >= 0 else "battle")
+        get_tree().set_meta("parking_start", true)
     retry()
 
 func retry():
@@ -470,7 +483,7 @@ func _input(event):
         elif mode == "pause":
             continue_battle()
 
-func _process(delta):
+func _process(_delta):
     equip_button.visible = mode == "play" and not get_tree().paused and is_instance_valid(house) and house.can_equip_exosuit()
     if equip_button.visible:
         equip_button.text = "Надеть экзокостюм" if mobile else "Надеть экзокостюм · E"
@@ -483,7 +496,6 @@ func _process(delta):
         implant_button.set_implant_state(player.time_stop_left, player.recovery_left, player.neural_recovery)
     if mode != "play" or get_tree().paused or step < 0:
         return
-    lesson_elapsed += delta
     if step == 0:
         var travel = player.global_transform.origin - previous_position
         previous_position = player.global_transform.origin
@@ -499,39 +511,31 @@ func _process(delta):
                 update_lesson()
     elif step == 1 and abs(wrapf(player.get_node("Pilot").facing_yaw - turn_origin, -PI, PI)) > 0.65:
         advance_lesson()
-    elif step == 6 and lesson_elapsed > 6.0:
-        step = -1
-        lesson_panel.hide()
+    elif step == 6 and player.attack_time < 0.0:
+        finish_tutorial()
 
 func advance_lesson():
     step += 1
-    lesson_elapsed = 0.0
     turn_origin = player.get_node("Pilot").facing_yaw
-    if step == 4 and is_instance_valid(boss):
-        boss.set_physics_process(true)
+    if step == 4:
+        opponent.set_physics_process(true)
     update_lesson()
 
 func update_lesson():
-    var titles = ["ДВИЖЕНИЕ", "НАПРАВЛЕНИЕ", "УДАР", "РЫВОК", "БЛОК", "КОНТРАТАКА", "ТЕПЕРЬ ПО-НАСТОЯЩЕМУ"]
-    var quotes = ["«Без костюма? Тогда хотя бы научись двигаться.»", "«Не отворачивайся. Держи меня перед собой.»", "«А бить умеешь? Покажи. Пока можно в воздух.»", "«Ногами работай! Резко смени позицию.»", "«Я иду. Смотри на меня и встреть удар защитой.»", "«Выдержал? Теперь отвечай сразу после блока!»", "«Основы знаешь. Посмотрим, надолго ли тебя хватит.»"]
-    var hints = ["Пройди несколько шагов левым стиком.", "Потяни пальцем справа, чтобы развернуть бойца.", "Отпусти правый палец — один жест, один удар.", "Дважды отклони левый стик в одну сторону, возвращая в центр.", "Повернись к врагу и не атакуй. Блок автоматический; часть урона пройдёт.", "Прими удар в блок, затем сразу отпусти правый палец для ответа.", "Победи противника. Пауза и справка — по кнопке сверху."] if mobile else ["Пройди несколько шагов: WASD или стрелки.", "Переведи курсор в сторону — боец повернётся за ним.", "Нажми левую кнопку мыши. Можно ударить в воздух.", "Дважды быстро нажми одно направление, отпуская между нажатиями.", "Наведи курсор на врага и не атакуй. Блок автоматический; часть урона пройдёт.", "Прими удар в блок и сразу нажми левую кнопку мыши.", "Победи противника. Esc — пауза и справка."]
-    lesson_title.text = "ПРОТИВНИК  /  %02d · %s" % [min(step + 1, 6), titles[step]]
+    var titles = ["ДВИЖЕНИЕ", "НАПРАВЛЕНИЕ", "УДАР", "РЫВОК", "БЛОК", "КОНТРАТАКА", "КОНТРАТАКА"]
+    var quotes = ["«Начнём с движения.»", "«Развернись в другую сторону.»", "«Попробуй удар. Пока можно в воздух.»", "«Теперь резко смени позицию.»", "«Я иду. Смотри на меня и встреть удар защитой.»", "«Выдержал? Теперь отвечай сразу после блока!»", "«Вот так. Теперь ты готов к бою.»"]
+    var hints = ["", "Потяни пальцем справа, чтобы развернуть бойца.", "Отпусти правый палец для удара.", "Дважды отклони левый стик в одну сторону, возвращая в центр.", "Повернись к сопернику и не атакуй. Блок сработает автоматически.", "Прими удар в блок, затем сразу отпусти правый палец для ответа.", ""] if mobile else ["", "Переведи курсор в сторону — боец повернётся за ним.", "Нажми левую кнопку мыши. Можно ударить в воздух.", "Дважды быстро нажми одно направление, отпуская между нажатиями.", "Наведи курсор на соперника и не атакуй. Блок сработает автоматически.", "Прими удар в блок и сразу нажми левую кнопку мыши.", ""]
+    lesson_title.text = "ТРЕНИРОВКА  /  %s" % titles[step]
     lesson_quote.text = quotes[step]
     lesson_hint.text = hints[step]
-    if step == 4 and is_instance_valid(boss) and not boss.throws_enabled:
-        lesson_quote.text = "«Ну же. Покажи три настоящих удара, пока у тебя есть шанс.»"
-        lesson_hint.text = "Попади три раза. Враг пока медленный, слабо бьёт и не блокирует."
     if step == 0:
         var names = ["влево", "вправо", "вверх", "вниз"]
-        var keys = ["A / ←", "D / →", "W / ↑", "S / ↓"]
+        var keys = ["A", "D", "W", "S"]
         var opening = "Двигай левый джойстик, чтобы ходить." if mobile else "Двигайся клавишами WASD или стрелками."
         var movement_quotes = ["«%s Для начала пройди влево.»" % opening, "«Уже лучше. А теперь вправо.»", "«Хорошо. Теперь пройди вверх.»", "«И обратно — вниз. Не стой столбом.»"]
         lesson_quote.text = movement_quotes[movement_step]
-        lesson_hint.text = "Направление %d из 4  ·  %s" % [movement_step + 1, "Отклони левый джойстик " + names[movement_step] if mobile else "Нажми " + keys[movement_step]]
-
-func refresh_boss_lesson():
-    if step == 4:
-        update_lesson()
+        var instruction = "Отклони левый джойстик " + names[movement_step] if mobile else "Нажми %s или стрелку %s" % [keys[movement_step], names[movement_step]]
+        lesson_hint.text = "Направление %d из 4  ·  %s" % [movement_step + 1, instruction]
 
 func on_player_attack(kind):
     if mode != "play":
@@ -575,19 +579,23 @@ func finish_battle(attacker, victory):
     $TouchControls.hide()
     var loser = opponent if victory else player
     yield(loser.play_defeat(attacker), "completed")
+    if training and training.is_guided() and victory and step == 6:
+        finish_tutorial()
+        return
     mode = "result"
-    if training:
+    if training and training.is_guided():
+        clear_content("ТРЕНИРОВКА", "Обучение прервано", "Повтори урок, чтобы отработать оставшиеся приёмы.")
+        UI.button(content, "Повторить обучение", self, "restart_level", true).grab_focus()
+        UI.button(content, "В главное меню", self, "return_to_menu")
+        return
+    elif training:
         clear_content("ТРЕНИРОВКА  /  ИТОГ БОЯ", "Победа" if victory else "Ты повержен", training.opponent_name())
     else:
         clear_content("ПАРКОВКА  /  ИТОГ БОЯ", "Босс побеждён" if victory else "Ты повержен", "Человек выстоял против машины." if victory else "Следи за замахом. Принимай удар в блок и отвечай.")
         if victory:
             UI.button(content, "Продолжить · Жилой дом", self, "open_house")
-    UI.button(content, "Повторить бой", self, "replay_battle", true).grab_focus()
+    UI.button(content, "Повторить бой", self, "restart_level", true).grab_focus()
     UI.button(content, "В главное меню", self, "return_to_menu")
-
-func replay_battle():
-    step = -1
-    restart_level()
 
 func _notification(what):
     if what == MainLoop.NOTIFICATION_WM_FOCUS_OUT and mode == "play":

@@ -47,11 +47,8 @@ func receive_hit(attacker, amount, allow_block = true):
             guard_kick_time = 0.0
     if allow_block and attacker == target and not blocked and health < before:
         full_hits += 1
-        var was_enabled = throws_enabled
         if full_hits >= 3:
             activate_combat()
-        if throws_enabled and not was_enabled and target.has_node("HUD"):
-            target.get_node("HUD").call_deferred("refresh_boss_lesson")
     return blocked
 
 func enemy_tick(delta):

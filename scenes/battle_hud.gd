@@ -84,14 +84,15 @@ func build_interface():
     equip_button.margin_bottom = -28
     equip_button.hide()
     lesson_panel = PanelContainer.new()
+    lesson_panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
     add_child(lesson_panel)
-    lesson_panel.set_anchors_and_margins_preset(Control.PRESET_CENTER_BOTTOM)
-    lesson_panel.margin_left = -270
-    lesson_panel.margin_right = 270
-    lesson_panel.margin_top = -186
-    lesson_panel.margin_bottom = -22
+    lesson_panel.set_anchors_and_margins_preset(Control.PRESET_TOP_LEFT)
+    lesson_panel.margin_left = 24
+    lesson_panel.margin_right = 384
+    lesson_panel.margin_top = 82
     lesson_panel.add_stylebox_override("panel", UI.box(Color("101d27"), Color("736044")))
     var column = VBoxContainer.new()
+    column.mouse_filter = Control.MOUSE_FILTER_IGNORE
     column.add_constant_override("separation", 6)
     lesson_panel.add_child(column)
     lesson_title = UI.label(column, "", 13, UI.GOLD)
@@ -179,6 +180,7 @@ func clear_content(kicker, title, subtitle, menu_screen = false):
     pause_button.hide()
     equip_button.hide()
     lesson_panel.hide()
+    $TouchControls.hide()
     $PlayerVitals.hide()
     $BossVitals.hide()
 

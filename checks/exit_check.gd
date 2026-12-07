@@ -29,7 +29,10 @@ func run():
             return
         print("PAUSE_RETURN_MENU_OK")
     if "pause_menu" in OS.get_cmdline_args():
-        hud.start_tutorial()
+        hud.open_training(hud.TRAINING.GUIDED_LESSON)
+        yield(self,"idle_frame")
+        yield(self,"idle_frame")
+        hud = current_scene.get_node("Player/HUD")
         hud.pause_battle()
         var has_return = false
         for child in hud.content.get_children():
@@ -47,7 +50,7 @@ func run():
     yield(VisualServer,"frame_post_draw")
     var image = get_root().get_texture().get_data()
     image.flip_y()
-    image.save_png("res://checks/exit-pause.png" if hud.mode == "pause" else "res://checks/exit-menu.png")
+    image.save_png("user://exit-pause.png" if hud.mode == "pause" else "user://exit-menu.png")
     if hud.mode == "pause":
         quit()
         return

@@ -34,11 +34,15 @@ func tap(caption):
     check(control != null and control.is_visible_in_tree(), "Доступна кнопка «%s»" % caption)
     if not control:
         return
+    var viewport = get_root()
+    var stretch = viewport.get_final_transform()
+    var scaled_size = stretch.basis_xform(viewport.get_visible_rect().size)
+    var letterbox = (OS.window_size - scaled_size) * 0.5
     for pressed in [true, false]:
         var event = InputEventScreenTouch.new()
         event.index = 0
         event.pressed = pressed
-        event.position = get_root().get_final_transform().xform(control.get_global_rect().get_center())
+        event.position = stretch.xform(control.get_global_rect().get_center()) + letterbox
         Input.parse_input_event(event)
 
 func screen(mode, caption):
@@ -86,7 +90,7 @@ func run():
     tap("Назад")
     yield(screen("levels", "2  /  Жилой дом"), "completed")
     tap("Тренировка")
-    yield(screen("training_select", hud.TRAINING.OPPONENTS[0].name), "completed")
+    yield(screen("training_select", "Обучение"), "completed")
     yield(screenshot("training"), "completed")
     key(KEY_ESCAPE)
     yield(screen("levels", "Тренировка"), "completed")
@@ -123,7 +127,7 @@ func run():
     tap("Начать")
     yield(screen("levels", "1  /  Парковка"), "completed")
     tap("Тренировка")
-    yield(screen("training_select", hud.TRAINING.OPPONENTS[0].name), "completed")
+    yield(screen("training_select", "Обучение"), "completed")
     tap(hud.TRAINING.OPPONENTS[0].name)
     yield(self, "idle_frame")
     yield(self, "idle_frame")
@@ -154,15 +158,28 @@ func run():
         yield(screen("levels", "1  /  Парковка"), "completed")
         tap("1  /  Парковка")
         yield(screen("level", "Начать с обучения"), "completed")
-        tap("Начать с обучения")
+        tap("Сразу в бой")
         yield(screen("briefing", "Начать"), "completed")
         tap("Начать")
         yield(self, "idle_frame")
-        check(not paused and hud.mode == "play" and hud.step == 0, "Касание запускает обучение")
+        check(not paused and hud.mode == "play" and hud.step == -1, "Прямой вход запускает парковку без уроков")
         check(hud.player.time_stop_duration == 3.0 and hud.player.neural_recovery == 12.0,
                 "На сюжетной парковке действует стандартный профиль")
-        if hud.mode == "play":
-            hud.step = 4
+        hud.return_to_menu()
+        yield(self, "idle_frame")
+        yield(self, "idle_frame")
+        hud = current_scene.get_node("PlayerStart/Player/HUD")
+        tap("Начать")
+        yield(screen("levels", "1  /  Парковка"), "completed")
+        tap("1  /  Парковка")
+        yield(screen("level", "Начать с обучения"), "completed")
+        tap("Начать с обучения")
+        yield(self, "idle_frame")
+        yield(self, "idle_frame")
+        hud = current_scene.get_node_or_null("Player/HUD")
+        check(hud and not paused and hud.mode == "play" and hud.step == 0, "Карточка парковки запускает обучение на отдельной арене")
+        if hud and hud.mode == "play":
+            hud.step = 5
             hud.update_lesson()
             yield(self, "idle_frame")
             check(hud.lesson_panel.is_visible_in_tree() and get_root().get_visible_rect().encloses(hud.lesson_panel.get_global_rect()),

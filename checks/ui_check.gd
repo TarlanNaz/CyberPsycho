@@ -41,17 +41,24 @@ func current_hud(path):
     player = hud.player
     partner = hud.opponent
 
+func window_position(position):
+    var viewport = get_root()
+    var stretch = viewport.get_final_transform()
+    var scaled_size = stretch.basis_xform(viewport.get_visible_rect().size)
+    var letterbox = (OS.window_size - scaled_size) * 0.5
+    return stretch.xform(position) + letterbox
+
 func touch(index, position, pressed):
     var event = InputEventScreenTouch.new()
     event.index = index
     event.pressed = pressed
-    event.position = get_root().get_final_transform().xform(position)
+    event.position = window_position(position)
     Input.parse_input_event(event)
 
 func drag(index, position):
     var event = InputEventScreenDrag.new()
     event.index = index
-    event.position = get_root().get_final_transform().xform(position)
+    event.position = window_position(position)
     Input.parse_input_event(event)
 
 func walk(action):

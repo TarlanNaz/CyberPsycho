@@ -34,11 +34,15 @@ func tap(caption):
     check(control != null and control.is_visible_in_tree(), "Доступна кнопка «%s»" % caption)
     if not control:
         return
+    var viewport = get_root()
+    var stretch = viewport.get_final_transform()
+    var scaled_size = stretch.basis_xform(viewport.get_visible_rect().size)
+    var letterbox = (OS.window_size - scaled_size) * 0.5
     for pressed in [true, false]:
         var event = InputEventScreenTouch.new()
         event.index = 0
         event.pressed = pressed
-        event.position = get_root().get_final_transform().xform(control.get_global_rect().get_center())
+        event.position = stretch.xform(control.get_global_rect().get_center()) + letterbox
         Input.parse_input_event(event)
 
 func screen(mode, caption):

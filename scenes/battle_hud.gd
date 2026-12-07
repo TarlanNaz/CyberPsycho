@@ -21,7 +21,8 @@ var content
 var time_stop_filter = ColorRect.new()
 var implant_button
 var pause_button
-var equip_button
+var house_action_button
+var house_objective
 var lesson_panel
 var lesson_title
 var lesson_quote
@@ -72,15 +73,20 @@ func build_interface():
     implant_button.margin_right = 0
     implant_button.margin_top = 56
     implant_button.margin_bottom = 108
-    equip_button = UI.button(self, "Надеть экзокостюм", self, "equip_house_exosuit", true)
-    equip_button.focus_mode = Control.FOCUS_NONE
-    equip_button.hint_tooltip = "Надеть экзокостюм (E)"
-    equip_button.set_anchors_and_margins_preset(Control.PRESET_CENTER_BOTTOM)
-    equip_button.margin_left = -138
-    equip_button.margin_right = 138
-    equip_button.margin_top = -86
-    equip_button.margin_bottom = -28
-    equip_button.hide()
+    house_action_button = UI.button(self, "", self, "request_house_action", true)
+    house_action_button.focus_mode = Control.FOCUS_NONE
+    house_action_button.set_anchors_and_margins_preset(Control.PRESET_CENTER_BOTTOM)
+    house_action_button.margin_left = -138
+    house_action_button.margin_right = 138
+    house_action_button.margin_top = -86
+    house_action_button.margin_bottom = -28
+    house_action_button.hide()
+    house_objective = UI.label(self, "", 15)
+    house_objective.rect_position = Vector2(24, 24)
+    house_objective.rect_size.x = 340
+    house_objective.autowrap = true
+    house_objective.mouse_filter = Control.MOUSE_FILTER_IGNORE
+    house_objective.hide()
     lesson_panel = PanelContainer.new()
     lesson_panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
     add_child(lesson_panel)
@@ -178,7 +184,8 @@ func clear_content(kicker, title, subtitle, menu_screen = false):
     overlay.show()
     implant_button.hide()
     pause_button.hide()
-    equip_button.hide()
+    house_action_button.hide()
+    house_objective.hide()
     lesson_panel.hide()
     $TouchControls.hide()
     $PlayerVitals.hide()
@@ -288,7 +295,7 @@ func show_level(number):
     column.alignment = BoxContainer.ALIGN_CENTER
     column.add_constant_override("separation", 8)
     row.add_child(column)
-    var description = UI.label(column, "Между рядами машин тебя ждёт противник в экзокостюме. Победи его в бою." if parking else "Поднимись на третий этаж и найди экзокостюм в правой квартире.", 20, MENU.PAPER)
+    var description = UI.label(column, "Между рядами машин тебя ждёт противник в экзокостюме. Победи его в бою." if parking else "Найди экзокостюм на третьем этаже и вскрой запертую квартиру.", 20, MENU.PAPER)
     description.autowrap = true
     if parking:
         MENU.button(column, "Начать с обучения", self, "open_training", true, [TRAINING.GUIDED_LESSON]).grab_focus()
@@ -299,15 +306,14 @@ func show_level(number):
 
 func mission_tasks():
     if house:
-        return ["Экзокостюм надет."] if player.has_node("BasicExosuit") else [
-            "Поднимись на третий этаж.", "Надень экзокостюм в правой квартире № 6."]
+        return [house.mission_objective()]
     return ["Найди противника между рядами машин.", "Победи его в бою."]
 
 func show_briefing():
     mode = "briefing"
     freeze_world()
     clear_content("МИССИЯ 02" if house else "МИССИЯ 01", "Жилой дом" if house else "Парковка",
-            "В подъезде тихо. Лестница ведёт к квартирам наверху." if house else "Ты на парковке без костюма. Между машинами ждёт боец в экзокостюме.")
+            "В подъезде есть лестница. Экипировку и метательные предметы ищи в доме." if house else "Ты на парковке без костюма. Между машинами ждёт боец в экзокостюме.")
     UI.label(content, "ЗАДАЧИ", 14, UI.GOLD)
     for task in mission_tasks():
         UI.label(content, "•  " + task, 19)
@@ -459,12 +465,12 @@ func _input(event):
     if mode == "play" and event is InputEventKey and event.scancode == KEY_Q and event.pressed and not event.echo:
         player.activate_time_stop()
         get_tree().set_input_as_handled()
-    if equip_button.visible:
-        var equip_key = event is InputEventKey and event.pressed and not event.echo \
+    if house_action_button.visible:
+        var action_key = event is InputEventKey and event.pressed and not event.echo \
                 and (event.scancode == KEY_E or event.physical_scancode == KEY_E)
-        var equip_touch = event is InputEventScreenTouch and event.pressed and equip_button.get_global_rect().has_point(event.position)
-        if equip_key or equip_touch:
-            equip_house_exosuit()
+        var action_touch = event is InputEventScreenTouch and event.pressed and house_action_button.get_global_rect().has_point(event.position)
+        if action_key or action_touch:
+            request_house_action()
             get_tree().set_input_as_handled()
     if event.is_action_pressed("ui_cancel"):
         get_tree().set_input_as_handled()
@@ -484,9 +490,8 @@ func _input(event):
             continue_battle()
 
 func _process(_delta):
-    equip_button.visible = mode == "play" and not get_tree().paused and is_instance_valid(house) and house.can_equip_exosuit()
-    if equip_button.visible:
-        equip_button.text = "Надеть экзокостюм" if mobile else "Надеть экзокостюм · E"
+    if is_instance_valid(house):
+        update_house_controls()
     time_stop_filter.visible = mode == "play" and not get_tree().paused and player.time_stop_left > 0.0
     if time_stop_filter.visible:
         var elapsed = player.time_stop_duration - player.time_stop_left
@@ -559,10 +564,22 @@ func update_opponent_health(current, maximum):
     $BossVitals/Bar.max_value = maximum
     $BossVitals/Bar.value = current
 
-func equip_house_exosuit():
-    if mode == "play" and is_instance_valid(house) and house.equip_exosuit():
-        equip_button.hide()
+func update_house_controls():
+    var exploring = mode == "play" and not get_tree().paused
+    house_objective.visible = exploring
+    var offer = house.interaction() if exploring else {}
+    house_action_button.visible = not offer.empty()
+    if not exploring:
+        return
+    house_objective.text = house.mission_objective()
+    if player.has_node("BasicExosuit"):
         player_label.text = "ПИЛОТ / ЭКЗОКОСТЮМ"
+    if not offer.empty():
+        house_action_button.text = offer.text if mobile else offer.text + " · E"
+
+func request_house_action():
+    if mode == "play" and not get_tree().paused and is_instance_valid(house):
+        house.action_requested = true
 
 func finish_battle(attacker, victory):
     if finished:

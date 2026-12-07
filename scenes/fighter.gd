@@ -27,6 +27,7 @@ var hit_time = 0.0
 var block_time = 0.0
 var pilot_damage = 0.0
 var health = 0.0
+var health_floor = 0.0
 var combat_enabled = true
 var stun_time = 0.0
 var finisher_attacker = null
@@ -103,7 +104,7 @@ func strike():
             return
 
 func receive_hit(attacker, amount, allow_block = true):
-    if not combat_enabled or health <= 0.0 or amount <= 0.0:
+    if not combat_enabled or health <= health_floor or amount <= 0.0:
         return false
     var toward = attacker.global_transform.origin - global_transform.origin
     var interrupted_windup = is_winding_up()
@@ -125,9 +126,9 @@ func receive_hit(attacker, amount, allow_block = true):
         counter_time = 0.0
         block_time = 0.0
         attack_cooldown = max(attack_cooldown, 0.45)
-    var damage = min(health, amount)
+    var damage = min(health - health_floor, amount)
     pilot_damage += damage
-    health = max(0.0, health - damage)
+    health = max(health_floor, health - damage)
     emit_signal("health_changed", health, max_health)
     emit_signal("hit_received", blocked)
     if health <= 0.0:

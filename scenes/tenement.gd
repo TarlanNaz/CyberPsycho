@@ -124,6 +124,8 @@ func build_floor(index):
     block(rooms, Vector3(0,-0.2,3.25), Vector3(6,0.4,9.5), FLOORS[index])
     if index == 0:
         block(rooms, Vector3(0,-0.2,-4.75), Vector3(6,0.4,6.5), FLOORS[index])
+        var lookout = add_resident(rooms, HUMAN_ENEMY, Vector3(1.65, 0.02, 1.55), 27.0, 3.0)
+        lookout.face_point(player.global_transform.origin)
     add_prop(rooms, Vector3(-1.85, 0.32, 3.15), "канистру", Vector3(0.50, 0.64, 0.34), Color("4c9a9c"), 1.0)
     if index > 0:
         add_prop(rooms, Vector3(1.85, 0.42, 3.15), "контейнер", Vector3(0.80, 0.84, 0.65), Color("ad663d"), 3.0)
@@ -153,8 +155,6 @@ func build_floor(index):
 
 func furnish_apartment(interior, number):
     match number:
-        1:
-            add_resident(interior, HUMAN_ENEMY, Vector3(-7.3, 0.02, 2.25), 27.0, 3.0)
         2:
             var enemy = add_resident(interior, IMPLANT_ENEMY, Vector3(8.7, 0.02, -1.3), 34.0, 4.0)
             enemy.dash_speed = 7.0

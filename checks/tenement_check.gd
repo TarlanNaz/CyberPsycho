@@ -15,19 +15,36 @@ func wait_frames(count):
     for _i in range(count):
         yield(self, "physics_frame")
 
+func find_button(container, caption):
+    for child in container.get_children():
+        if child is Button and child.text == caption:
+            return child
+        var found = find_button(child, caption)
+        if found != null:
+            return found
+    return null
+
+func tap_button(button):
+    var center = button.get_global_rect().get_center()
+    for pressed in [true, false]:
+        var event = InputEventScreenTouch.new()
+        event.index = 3
+        event.pressed = pressed
+        event.position = get_root().get_final_transform().xform(center)
+        Input.parse_input_event(event)
+
 func interaction_position():
     var center = house.hud.house_action_button.get_global_rect().get_center()
     return get_root().get_final_transform().xform(center)
 
 func press_interaction(touch = false):
+    if touch:
+        tap_button(house.hud.house_action_button)
+        return
     for pressed in [true, false]:
-        var event = InputEventScreenTouch.new() if touch else InputEventKey.new()
+        var event = InputEventKey.new()
         event.pressed = pressed
-        if touch:
-            event.index = 3
-            event.position = interaction_position()
-        else:
-            event.physical_scancode = KEY_E
+        event.physical_scancode = KEY_E
         Input.parse_input_event(event)
 
 func click_interaction():
@@ -77,13 +94,29 @@ func walk(axis, target):
         yield(self, "physics_frame")
 
 func run():
-    change_scene("res://scenes/tenement.tscn")
+    change_scene(ProjectSettings.get_setting("application/run/main_scene"))
     yield(wait_frames(6), "completed")
+    var menu_hud = current_scene.get_node("PlayerStart/Player/HUD")
+    for caption in ["Начать", "2  /  Жилой дом", "Начать уровень"]:
+        var button = find_button(menu_hud.content, caption)
+        if button == null:
+            printerr("Не найдена кнопка входа в дом: ", caption)
+            quit(1)
+            return
+        tap_button(button)
+        yield(wait_frames(6), "completed")
     house = current_scene
-    if not paused or house.hud.mode != "briefing":
+    if house.filename != "res://scenes/tenement.tscn" or not paused or house.hud.mode != "briefing":
+        printerr("Главное меню не открыло вступление второго уровня")
         quit(1)
         return
-    house.hud.content.get_children().back().emit_signal("pressed")
+    check(true, "Из главного меню открывается жилой дом")
+    var begin = find_button(house.hud.content, "Начать")
+    if begin == null:
+        quit(1)
+        return
+    tap_button(begin)
+    yield(wait_frames(6), "completed")
     player = house.get_node("Player")
     if player.has_node("BasicExosuit") or house.exosuit_pickup.is_visible_in_tree():
         printerr("Экзокостюм доступен до подъёма на третий этаж")
@@ -97,10 +130,28 @@ func run():
     var ordinary = enemies[0]
     var guard = enemies[2]
     var armored = enemies[3]
+    var mark = ordinary.global_transform.origin + Vector3.UP
+    check(ordinary.is_visible_in_tree() and not player.camera.is_position_behind(mark)
+            and get_root().get_visible_rect().has_point(player.camera.unproject_position(mark)),
+            "Первый противник виден сразу после входа в подъезд")
+    yield(screenshot("entry"), "completed")
+    yield(walk("z", 2.6), "completed")
+    yield(wait_frames(65), "completed")
+    check(player.health == player.max_health and ordinary.attack_time < 0, "Враг в подъезде не нападает на пилота без костюма")
+    yield(walk("z", 4), "completed")
     yield(walk("x", -1.85), "completed")
     press_interaction()
     yield(wait_frames(5), "completed")
     check(house.held_prop == light and light.holder == player and light.collision_layer == 0, "Канистра поднимается клавишей E пешком")
+    var target = ordinary.translation - player.translation
+    player.set_touch_aim(Vector2(target.x, target.z))
+    yield(wait_frames(24), "completed")
+    press_interaction(true)
+    yield(wait_frames(10), "completed")
+    check(light.in_flight and house.held_prop == null and player.attack_time < 0.0, "Касание кнопки бросает предмет без удара рукой")
+    yield(wait_frames(70), "completed")
+    check(ordinary.health < ordinary.max_health and not light.in_flight, "Канистра попадает, наносит урон и падает")
+    player.touch_aim = Vector2.ZERO
     yield(walk("x", 0), "completed")
     for level in range(3):
         yield(walk("z", 0), "completed")
@@ -129,17 +180,6 @@ func run():
                 if abs(door.hinge.rotation.y - door.angle) > 0.01 or not door.open or not door.interior.is_visible_in_tree() or door.cover.visible or house.floor_index != level:
                     quit(1)
                     return
-                if level == 0 and side < 0:
-                    check(player.health == player.max_health and ordinary.attack_time < 0, "Враг в открытой квартире не нападает на пилота без костюма")
-                    var target = ordinary.translation - player.translation
-                    player.set_touch_aim(Vector2(target.x, target.z))
-                    yield(wait_frames(24), "completed")
-                    press_interaction(true)
-                    yield(wait_frames(10), "completed")
-                    check(light.in_flight and house.held_prop == null and player.attack_time < 0.0, "Касание кнопки бросает предмет без удара рукой")
-                    yield(wait_frames(70), "completed")
-                    check(ordinary.health < ordinary.max_health and not light.in_flight, "Канистра попадает, наносит урон и падает")
-                    player.touch_aim = Vector2.ZERO
                 if level == 0 and side > 0:
                     check(player.health == player.max_health, "Путь через первый этаж проходит без урона")
                 if level == 2 and side > 0:

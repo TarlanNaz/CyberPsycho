@@ -6,16 +6,34 @@ const WALL = Color("b7a78f")
 const WOOD = Color("86583c")
 const FLOORS = [Color("997458"), Color("838b65"), Color("687e8d")]
 const EXOSUIT = preload("res://scenes/basic_exosuit.tscn")
+const IMPLANTS = preload("res://scenes/implant_profiles.gd")
+const HUMAN_ENEMY = preload("res://scenes/human_enemy.tscn")
+const IMPLANT_ENEMY = preload("res://scenes/implant_enemy.tscn")
+const SUIT_ENEMY = preload("res://scenes/enemy.tscn")
+const RESIDENT = preload("res://scenes/tenement_enemy.gd")
+const THROWABLE = preload("res://scenes/tenement_throwable.gd")
+const DOOR_SIZE = Vector3(0.12, 2.24, 1.66)
+const WEAPON_COLOR = Color("d29743")
+const IMPLANT_COLOR = Color("aa7bfc")
 var floor_index = 0
 var materials = {}
 var doors = []
 var previous_position = Vector3.ZERO
 var stairs = []
 var exosuit_pickup
+var weapon_pickup
+var implant_pickup
+var breach_door
+var breach_complete = false
+var props = []
+var held_prop
+var action_requested = false
+onready var player = $Player
 onready var hud = $Player/HUD
 
 func _ready():
-    var pivot = $Player/ViewPivot
+    player.health_floor = 1.0
+    var pivot = player.view_pivot
     pivot.get_node("Camera").size = 13.5
     pivot.follow_bounds = Rect2(-1.2, -3.6, 2.4, 5.4)
     pivot.global_transform.origin = pivot.follow_target()
@@ -23,7 +41,7 @@ func _ready():
         build_floor(index)
     update_visibility()
 
-    previous_position = $Player.translation
+    previous_position = player.translation
 
 func add_door(rooms, side, index, interior):
     for jamb in [-1, 1]:
@@ -31,16 +49,19 @@ func add_door(rooms, side, index, interior):
     var hinge = Spatial.new()
     rooms.add_child(hinge)
     hinge.translation = Vector3(side*3,0,0.83)
-    var body = block(hinge, Vector3(0,1.12,-0.83), Vector3(0.12,2.24,1.66), WOOD)
+    var body = block(hinge, Vector3(0,1.12,-0.83), DOOR_SIZE, WOOD)
     for face in [-1, 1]:
         block(body, Vector3(face*0.09,-0.08,-0.63), Vector3(0.08,0.06,0.21), Color("ddbc82"), false)
     var cover = block(rooms, Vector3(side*7,0.04,0), Vector3(7.8,0.06,15.8), Color("262930"), false)
     interior.hide()
-    doors.append({"hinge": hinge, "angle": -side*PI/2, "origin": body.global_transform.origin, "interior": interior,
-            "cover": cover, "locked": index == 1, "open": false})
+    var door = {"hinge": hinge, "body": body, "angle": -side*PI/2, "origin": body.global_transform.origin,
+            "interior": interior, "cover": cover, "locked": index == 1, "open": false}
+    doors.append(door)
+    if index == 1 and side > 0:
+        breach_door = door
 
 func update_doors(delta):
-    var position = $Player.translation
+    var position = player.translation
     var travel_x = position.x - previous_position.x
     previous_position = position
     for door in doors:
@@ -59,7 +80,7 @@ func update_doors(delta):
             door.cover.hide()
             door.interior.show()
 
-func block(parent, pos, size, color, solid = true):
+func block(parent, pos, size, color, solid = true, body = null):
     var mesh = MeshInstance.new()
     mesh.mesh = CubeMesh.new()
     mesh.mesh.size = size
@@ -69,9 +90,11 @@ func block(parent, pos, size, color, solid = true):
         materials[color] = material
     mesh.material_override = materials[color]
     if solid:
-        var body = StaticBody.new()
+        if body == null:
+            body = StaticBody.new()
         parent.add_child(body)
         body.translation = pos
+        mesh.name = "MeshInstance"
         body.add_child(mesh)
         var collider = CollisionShape.new()
         collider.shape = BoxShape.new()
@@ -101,6 +124,11 @@ func build_floor(index):
     block(rooms, Vector3(0,-0.2,3.25), Vector3(6,0.4,9.5), FLOORS[index])
     if index == 0:
         block(rooms, Vector3(0,-0.2,-4.75), Vector3(6,0.4,6.5), FLOORS[index])
+        var lookout = add_resident(rooms, HUMAN_ENEMY, Vector3(1.65, 0.02, 1.55), 27.0, 3.0)
+        lookout.face_point(player.global_transform.origin)
+    add_prop(rooms, Vector3(-1.85, 0.32, 3.15), "канистру", Vector3(0.50, 0.64, 0.34), Color("4c9a9c"), 1.0)
+    if index > 0:
+        add_prop(rooms, Vector3(1.85, 0.42, 3.15), "контейнер", Vector3(0.80, 0.84, 0.65), Color("ad663d"), 3.0)
     sign_at(rooms, Vector3(0,1.1,5.8), "ЭТАЖ %d" % (index + 1))
     for z in [-8, 8]:
         block(rooms, Vector3(0,0.75,z), Vector3(22,1.5,0.3), WALL)
@@ -119,29 +147,161 @@ func build_floor(index):
         block(interior, Vector3(side*8,0.8,5.7), Vector3(1.6,0.2,0.65), WALL, false)
         block(interior, Vector3(side*8,0.45,-5.7), Vector3(3,0.9,1.3), WOOD)
         block(interior, Vector3(side*8,1.15,-7.82), Vector3(3.3,0.65,0.08), Color("8dbfcb"), false)
-        if number == 6:
-            var stand = block(interior, Vector3(7, 0.06, -2.4), Vector3(1.6, 0.12, 1.4), Color("293843"))
-            exosuit_pickup = EXOSUIT.instance()
-            exosuit_pickup.translation.y = 0.06
-            exosuit_pickup.rotation_degrees.y = 120.0
-            exosuit_pickup.scale = $Player/Pilot.scale
-            stand.add_child(exosuit_pickup)
+        furnish_apartment(interior, number)
     if index < 2:
         build_stairwell(index)
     if index == 2:
         block(rooms, Vector3(-1.5,0.55,-1.55), Vector3(3,1.1,0.12), WALL)
 
-func can_equip_exosuit():
-    return is_instance_valid(exosuit_pickup) and exosuit_pickup.is_visible_in_tree() \
-            and $Player.global_transform.origin.distance_to(exosuit_pickup.global_transform.origin) <= 1.65
+func furnish_apartment(interior, number):
+    match number:
+        2:
+            var enemy = add_resident(interior, IMPLANT_ENEMY, Vector3(8.7, 0.02, -1.3), 34.0, 4.0)
+            enemy.dash_speed = 7.0
+            enemy.dash_duration = 0.22
+            enemy.dash_interval = 3.0
+            enemy.dash_recovery = 0.7
+        4:
+            var guard = add_resident(interior, HUMAN_ENEMY, Vector3(4.65, 0.02, 0), 30.0, 3.0)
+            guard.breach_guard = true
+            guard.collision_layer |= THROWABLE.BREACH_TARGET_LAYER
+            guard.connect("defeated", self, "complete_breach")
+        5:
+            var enemy = add_resident(interior, SUIT_ENEMY, Vector3(-7.3, 0.02, 2.5), 43.0, 6.0)
+            install_weapon(enemy)
+        6:
+            var stand = block(interior, Vector3(7, 0.06, -2.4), Vector3(1.6, 0.12, 1.4), Color("293843"))
+            exosuit_pickup = EXOSUIT.instance()
+            exosuit_pickup.translation.y = 0.06
+            exosuit_pickup.rotation_degrees.y = 120.0
+            exosuit_pickup.scale = player.get_node("Pilot").scale
+            stand.add_child(exosuit_pickup)
+            weapon_pickup = add_pickup(interior, Vector3(5.15, 0.17, -4.1), Vector3(0.45, 0.21, 0.52), WEAPON_COLOR)
+            implant_pickup = add_pickup(interior, Vector3(8.85, 0.17, -4.1), Vector3(0.34, 0.19, 0.28), IMPLANT_COLOR)
 
-func equip_exosuit():
-    if get_tree().paused or not can_equip_exosuit() or not $Player.equip_exosuit():
+func add_resident(interior, scene, pos, health, damage):
+    var enemy = scene.instance()
+    enemy.set_script(RESIDENT)
+    enemy.max_health = health
+    enemy.attack_damage = damage
+    enemy.attack_reach = 2.1
+    if enemy.has_node("BasicExosuit"):
+        enemy.strength = 4.0
+    enemy.translation = pos
+    interior.add_child(enemy)
+    enemy.target = player
+    enemy.face_point(Vector3(0, enemy.global_transform.origin.y, 0))
+    return enemy
+
+func add_pickup(interior, pos, size, color):
+    var stand = block(interior, pos - Vector3.UP * 0.11, Vector3(0.88, 0.12, 0.88), Color("293843"))
+    return block(stand, Vector3.UP * 0.11, size, color, false)
+
+func add_prop(rooms, pos, caption, size, color, strength):
+    var body = KinematicBody.new()
+    body.set_script(THROWABLE)
+    body.caption = caption
+    body.required_strength = strength
+    body.impact_damage = 36.0 if strength > 1.0 else 23.0
+    block(self, to_local(rooms.to_global(pos)), size, color, true, body)
+    block(body, Vector3(0, size.y * 0.5 + 0.045, 0), Vector3(size.x * 0.55, 0.09, 0.14), Color("242f36"), false)
+    block(body, Vector3(0, 0.09, size.z * 0.5), Vector3(size.x * 0.64, 0.12, 0.035), Color("e3cb8b"), false)
+    props.append(body)
+
+func install_weapon(fighter):
+    var elbow = fighter.get_node("BasicExosuit").right_elbow_joint
+    block(elbow, Vector3(0.12, -0.22, 0), Vector3(0.23, 0.36, 0.27), WEAPON_COLOR, false)
+    fighter.attack_damage += 6.0
+    fighter.attack_reach += 0.35
+    fighter.attack_speed *= 0.85
+
+func nearby(item, reach = 1.45):
+    if not is_instance_valid(item) or not item.is_visible_in_tree():
         return false
-    exosuit_pickup.hide()
-    exosuit_pickup.queue_free()
-    exosuit_pickup = null
-    return true
+    var offset = item.global_transform.origin - player.global_transform.origin
+    return abs(offset.y) < 1.45 and Vector2(offset.x, offset.z).length() <= reach
+
+func interaction():
+    if not player.combat_enabled:
+        return {}
+    if is_instance_valid(held_prop):
+        return {"text": "Бросить " + held_prop.caption, "target": held_prop}
+    if not breach_door.open and player.has_node("BasicExosuit"):
+        var offset = player.global_transform.origin - breach_door.origin
+        if abs(offset.y + 1.12) < 0.55 and abs(offset.z) < 0.9 and offset.x < 0 and offset.x >= -1.45:
+            return {"text": "Выбить дверь", "target": breach_door.body}
+    if nearby(exosuit_pickup, 1.65):
+        return {"text": "Надеть экзокостюм", "target": exosuit_pickup}
+    if player.has_node("BasicExosuit") and nearby(weapon_pickup):
+        return {"text": "Установить ударник", "target": weapon_pickup}
+    if nearby(implant_pickup):
+        return {"text": "Сменить имплант", "target": implant_pickup}
+    var closest = null
+    var closest_distance = INF
+    for prop in props:
+        if not prop.in_flight and player.strength >= prop.required_strength and nearby(prop):
+            var distance = prop.global_transform.origin.distance_squared_to(player.global_transform.origin)
+            if distance < closest_distance:
+                closest = prop
+                closest_distance = distance
+    if closest != null:
+        return {"text": "Поднять " + closest.caption, "target": closest}
+    return {}
+
+func perform_interaction():
+    var offer = interaction()
+    if offer.empty():
+        return
+    var item = offer.target
+    if item == held_prop:
+        item.launch(player, player.facing_forward())
+        held_prop = null
+    elif item == exosuit_pickup:
+        if player.equip_exosuit():
+            remove_pickup(item)
+            exosuit_pickup = null
+    elif item == weapon_pickup:
+        install_weapon(player)
+        remove_pickup(item)
+        weapon_pickup = null
+    elif item == implant_pickup:
+        player.apply_implant_profile(IMPLANTS.OPTIONS[1])
+        remove_pickup(item)
+        implant_pickup = null
+    elif item == breach_door.body:
+        breach_apartment()
+    else:
+        item.pick_up(player)
+        held_prop = item
+
+func remove_pickup(item):
+    item.hide()
+    item.queue_free()
+
+func breach_apartment():
+    breach_door.open = true
+    breach_door.cover.hide()
+    breach_door.interior.show()
+    breach_door.hinge.hide()
+    breach_door.body.collision_layer = 0
+    breach_door.body.collision_mask = 0
+    var panel = KinematicBody.new()
+    panel.name = "BreachedDoor"
+    panel.set_script(THROWABLE)
+    var rooms = floors[1]
+    var start = rooms.to_local(breach_door.origin) + Vector3.UP * 0.16
+    block(rooms, start, DOOR_SIZE, WOOD, true, panel)
+    panel.launch(player, Vector3.RIGHT, true)
+
+func complete_breach(_attacker):
+    breach_complete = true
+
+func mission_objective():
+    if breach_complete:
+        return "Дверь выбита. Охранник повержен."
+    if player.has_node("BasicExosuit"):
+        return "Выбей дверь квартиры № 4 на втором этаже."
+    return "Найди экзокостюм в квартире № 6 на третьем этаже."
 
 func build_stairwell(index):
     var rooms = Spatial.new()
@@ -172,10 +332,22 @@ func update_visibility():
         floors[i].visible = i == floor_index
     for i in range(stairs.size()):
         stairs[i].visible = i == floor_index or i == floor_index - 1
+    update_prop_visibility()
+
+func update_prop_visibility():
+    for prop in props:
+        var prop_floor = floor((prop.translation.y + 0.15) / STOREY)
+        prop.visible = prop.holder != null or prop_floor == floor_index
 
 func _physics_process(delta):
     update_doors(delta)
-    var next = int(clamp(floor(($Player.translation.y + 0.15) / STOREY), 0, 2))
+    var next = int(clamp(floor((player.translation.y + 0.15) / STOREY), 0, 2))
     if next != floor_index:
         floor_index = next
         update_visibility()
+    else:
+        update_prop_visibility()
+    if action_requested:
+        action_requested = false
+        if hud.mode == "play":
+            perform_interaction()

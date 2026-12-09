@@ -6,7 +6,8 @@ const WALL = Color("b7a78f")
 const WOOD = Color("86583c")
 const FLOORS = [Color("997458"), Color("838b65"), Color("687e8d")]
 const EXOSUIT = preload("res://scenes/basic_exosuit.tscn")
-const IMPLANTS = preload("res://scenes/implant_profiles.gd")
+const GEOMETRY = preload("res://scenes/scene_geometry.gd")
+const EQUIPMENT = preload("res://scenes/training_equipment.gd")
 const HUMAN_ENEMY = preload("res://scenes/human_enemy.tscn")
 const IMPLANT_ENEMY = preload("res://scenes/implant_enemy.tscn")
 const SUIT_ENEMY = preload("res://scenes/enemy.tscn")
@@ -14,10 +15,16 @@ const RESIDENT = preload("res://scenes/tenement_enemy.gd")
 const LOOK = preload("res://scenes/enemy_appearance.gd").Profile
 const THROWABLE = preload("res://scenes/tenement_throwable.gd")
 const DOOR_SIZE = Vector3(0.12, 2.24, 1.66)
-const WEAPON_COLOR = Color("d29743")
-const IMPLANT_COLOR = Color("aa7bfc")
+const STRIKER = 1
+const QUICK_CHIP = 0
+const PEDESTAL = Color("293843")
+const LANDING_COMBAT = Rect2(-3.15, -1.50, 6.30, 9.40)
+const LEFT_APARTMENT_COMBAT = Rect2(-10.85, -7.85, 7.40, 15.70)
+const RIGHT_APARTMENT_COMBAT = Rect2(3.45, -7.85, 7.40, 15.70)
 var floor_index = 0
 var materials = {}
+var geo = GEOMETRY.new()
+var equipment = EQUIPMENT.new(geo)
 var doors = []
 var previous_position = Vector3.ZERO
 var stairs = []
@@ -128,6 +135,9 @@ func build_floor(index):
         block(rooms, Vector3(0,-0.2,-4.75), Vector3(6,0.4,6.5), FLOORS[index])
         var lookout = add_resident(rooms, HUMAN_ENEMY, LOOK.LOOKOUT, Vector3(1.65, 0.02, 1.55), 27.0, 3.0)
         lookout.face_point(player.global_transform.origin)
+    else:
+        var lookout_x = -0.75 if index == 1 else 0.75
+        add_resident(rooms, HUMAN_ENEMY, LOOK.SPARRING, Vector3(lookout_x, 0.02, 6.2), 24.0, 3.0)
     add_prop(rooms, Vector3(-1.85, 0.32, 3.15), "канистру", Vector3(0.50, 0.64, 0.34), Color("4c9a9c"), 1.0)
     if index > 0:
         add_prop(rooms, Vector3(1.85, 0.42, 3.15), "контейнер", Vector3(0.80, 0.84, 0.65), Color("ad663d"), 3.0)
@@ -162,29 +172,42 @@ func build_floor(index):
 
 func furnish_apartment(interior, number):
     match number:
+        1:
+            add_resident(interior, HUMAN_ENEMY, LOOK.SPARRING, Vector3(-7.3, 0.02, -2.8), 25.0, 3.0)
         2:
             var enemy = add_resident(interior, IMPLANT_ENEMY, LOOK.RUNNER, Vector3(8.7, 0.02, -1.3), 34.0, 4.0)
             enemy.dash_speed = 7.0
             enemy.dash_duration = 0.22
             enemy.dash_interval = 3.0
             enemy.dash_recovery = 0.7
+            add_resident(interior, HUMAN_ENEMY, LOOK.LOOKOUT, Vector3(6.7, 0.02, 2.1), 24.0, 3.0)
         4:
             var guard = add_resident(interior, HUMAN_ENEMY, LOOK.GUARD, Vector3(4.65, 0.02, 0), 30.0, 3.0)
             guard.breach_guard = true
             guard.collision_layer |= THROWABLE.BREACH_TARGET_LAYER
             guard.connect("defeated", self, "complete_breach")
+            add_resident(interior, HUMAN_ENEMY, LOOK.SPARRING, Vector3(8.7, 0.02, -2.8), 29.0, 4.0)
         5:
             var enemy = add_resident(interior, SUIT_ENEMY, LOOK.MECHANIC, Vector3(-7.3, 0.02, 2.5), 43.0, 6.0)
             install_weapon(enemy)
         6:
-            var stand = block(interior, Vector3(7, 0.06, -2.4), Vector3(1.6, 0.12, 1.4), Color("293843"))
-            exosuit_pickup = EXOSUIT.instance()
-            exosuit_pickup.translation.y = 0.06
-            exosuit_pickup.rotation_degrees.y = 120.0
-            exosuit_pickup.scale = player.get_node("Pilot").scale
-            stand.add_child(exosuit_pickup)
-            weapon_pickup = add_pickup(interior, Vector3(5.15, 0.17, -4.1), Vector3(0.45, 0.21, 0.52), WEAPON_COLOR)
-            implant_pickup = add_pickup(interior, Vector3(8.85, 0.17, -4.1), Vector3(0.34, 0.19, 0.28), IMPLANT_COLOR)
+            furnish_workshop(interior)
+
+func furnish_workshop(interior):
+    exosuit_pickup = add_pickup(interior, Vector3(7, 0.12, -2.4), Vector3(1.6, 0.12, 1.4))
+    var suit = EXOSUIT.instance()
+    suit.rotation_degrees.y = 120.0
+    suit.scale = player.get_node("Pilot").scale
+    exosuit_pickup.add_child(suit)
+    geo.collider(exosuit_pickup, Vector3.UP * 1.10, Vector3(0.95, 2.20, 0.75))
+
+    weapon_pickup = add_pickup(interior, Vector3(5.15, 0.12, -4.1), Vector3(0.88, 0.12, 1.38))
+    equipment.add_weapon(weapon_pickup, STRIKER, Vector3(0, 0.18, -0.13), 1.4, -PI * 0.5)
+    geo.collider(weapon_pickup, Vector3(0, 0.18, 0.02), Vector3(0.50, 0.36, 0.94))
+
+    implant_pickup = add_pickup(interior, Vector3(8.85, 0.12, -4.1), Vector3(1.18, 0.12, 0.96))
+    equipment.add_chip(implant_pickup, QUICK_CHIP, Vector3.UP * 0.04)
+    geo.collider(implant_pickup, Vector3(0, 0.09, 0), Vector3(0.98, 0.18, 0.73))
 
 func add_resident(interior, scene, appearance, pos, health, damage):
     var enemy = scene.instance()
@@ -193,6 +216,12 @@ func add_resident(interior, scene, appearance, pos, health, damage):
     enemy.max_health = health
     enemy.attack_damage = damage
     enemy.attack_reach = 2.1
+    enemy.walk_speed = 2.45
+    enemy.combat_area = LANDING_COMBAT
+    if pos.x < -3.0:
+        enemy.combat_area = LEFT_APARTMENT_COMBAT
+    elif pos.x > 3.0:
+        enemy.combat_area = RIGHT_APARTMENT_COMBAT
     if enemy.has_node("BasicExosuit"):
         enemy.strength = 4.0
     enemy.translation = pos
@@ -201,9 +230,12 @@ func add_resident(interior, scene, appearance, pos, health, damage):
     enemy.face_point(Vector3(0, enemy.global_transform.origin.y, 0))
     return enemy
 
-func add_pickup(interior, pos, size, color):
-    var stand = block(interior, pos - Vector3.UP * 0.11, Vector3(0.88, 0.12, 0.88), Color("293843"))
-    return block(stand, Vector3.UP * 0.11, size, color, false)
+func add_pickup(interior, pos, pedestal_size):
+    block(interior, pos - Vector3.UP * pedestal_size.y * 0.5, pedestal_size, PEDESTAL, false)
+    var pickup = StaticBody.new()
+    pickup.translation = pos
+    interior.add_child(pickup)
+    return pickup
 
 func add_prop(rooms, pos, caption, size, color, strength):
     var body = KinematicBody.new()
@@ -218,7 +250,7 @@ func add_prop(rooms, pos, caption, size, color, strength):
 
 func install_weapon(fighter):
     var elbow = fighter.get_node("BasicExosuit").right_elbow_joint
-    block(elbow, Vector3(0.12, -0.22, 0), Vector3(0.23, 0.36, 0.27), WEAPON_COLOR, false)
+    equipment.add_weapon(elbow, STRIKER, Vector3(0, -0.22, -0.12), 0.84)
     fighter.attack_damage += 6.0
     fighter.attack_reach += 0.35
     fighter.attack_speed *= 0.85
@@ -273,7 +305,7 @@ func perform_interaction():
         remove_pickup(item)
         weapon_pickup = null
     elif item == implant_pickup:
-        player.apply_implant_profile(IMPLANTS.OPTIONS[1])
+        player.apply_implant_profile(EQUIPMENT.CHIPS[QUICK_CHIP].profile)
         remove_pickup(item)
         implant_pickup = null
     elif item == breach_door.body:

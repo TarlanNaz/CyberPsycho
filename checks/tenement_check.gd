@@ -141,10 +141,24 @@ func run():
         return
     var enemies = get_nodes_in_group("fighters")
     enemies.erase(player)
-    check(enemies.size() == 4 and enemies[1].dash_speed > 0.0 and enemies[3].has_node("BasicExosuit"), "Четыре врага, включая бойцов с имплантом и костюмом")
+    if enemies.size() != 9:
+        printerr("Ожидалось девять врагов, найдено ", enemies.size())
+        quit(1)
+        return
+    var ordinary = enemies[0]
+    var ambusher = enemies[1]
+    var runner = enemies[2]
+    var guard = enemies[5]
+    var backup = enemies[6]
+    var armored = enemies[8]
+    check(runner.dash_speed > 0.0 and guard.breach_guard
+            and armored.has_node("BasicExosuit"), "Девять врагов, включая бойцов с имплантом и костюмом")
+    # Остальные враги остаются на стартовых местах для проверки маршрута и подбора.
+    for enemy in [runner, enemies[3], enemies[4], enemies[7]]:
+        enemy.set_physics_process(false)
     var outfits = {}
     var proportions = {}
-    for enemy in enemies:
+    for enemy in [ordinary, runner, guard, armored]:
         var rig = enemy.get_node("Pilot").rig
         var body = rig.get_node("BodyMesh").mesh
         var arrays = body.surface_get_arrays(0)
@@ -162,22 +176,25 @@ func run():
     original.free()
     check(house.props.size() == 5, "На трёх этажах есть пять метательных предметов")
     var light = house.props[0]
-    var ordinary = enemies[0]
-    var guard = enemies[2]
-    var armored = enemies[3]
     var mark = ordinary.global_transform.origin + Vector3.UP
     check(ordinary.is_visible_in_tree() and not player.camera.is_position_behind(mark)
             and get_root().get_visible_rect().has_point(player.camera.unproject_position(mark)),
             "Первый противник виден сразу после входа в подъезд")
     yield(screenshot("entry"), "completed")
-    yield(walk("z", 2.6), "completed")
-    yield(wait_frames(65), "completed")
-    check(player.health == player.max_health and ordinary.attack_time < 0, "Враг в подъезде не нападает на пилота без костюма")
-    yield(walk("z", 4), "completed")
+    var lookout_start = ordinary.translation
+    var closed_room_start = ambusher.translation
+    var health_before = player.health
+    yield(wait_frames(110), "completed")
+    check(not player.has_node("BasicExosuit") and player.health < health_before
+            and ordinary.translation.distance_to(lookout_start) > 0.4,
+            "Враг в подъезде сам сближается и наносит урон пилоту без костюма")
+    check(not ambusher.can_engage() and ambusher.translation == closed_room_start and ambusher.attack_time < 0,
+            "Враг за закрытой дверью ждёт в квартире")
     yield(walk("x", -1.85), "completed")
     press_interaction()
     yield(wait_frames(5), "completed")
     check(house.held_prop == light and light.holder == player and light.collision_layer == 0, "Канистра поднимается клавишей E пешком")
+    ordinary.stun_time = 2.0
     var target = ordinary.translation - player.translation
     player.set_touch_aim(Vector2(target.x, target.z))
     yield(wait_frames(24), "completed")
@@ -186,7 +203,10 @@ func run():
     check(light.in_flight and house.held_prop == null and player.attack_time < 0.0, "Касание кнопки бросает предмет без удара рукой")
     yield(wait_frames(70), "completed")
     check(ordinary.health < ordinary.max_health and not light.in_flight, "Канистра попадает, наносит урон и падает")
+    ordinary.receive_hit(player, ordinary.health, false)
     player.touch_aim = Vector2.ZERO
+    yield(walk("x", 1.4), "completed")
+    yield(walk("z", 0), "completed")
     yield(walk("x", 0), "completed")
     for level in range(3):
         yield(walk("z", 0), "completed")
@@ -211,19 +231,40 @@ func run():
                     quit(1)
                     return
             else:
-                yield(walk("x", x), "completed")
+                if level == 0 and side < 0:
+                    yield(walk("x", -2.30), "completed")
+                    yield(wait_frames(45), "completed")
+                    check(door.open and not door.cover.visible and not ambusher.can_engage()
+                            and ambusher.translation == closed_room_start and ambusher.attack_time < 0,
+                            "Открытая дверь не активирует врага, пока пилот в подъезде")
+                    health_before = player.health
+                    yield(walk("x", -5), "completed")
+                    yield(wait_frames(125), "completed")
+                    check(ambusher.can_engage() and ambusher.translation.distance_to(closed_room_start) > 0.4
+                            and player.health < health_before,
+                            "Враг сближается и наносит урон после пересечения порога квартиры")
+                else:
+                    yield(walk("x", x), "completed")
                 if abs(door.hinge.rotation.y - door.angle) > 0.01 or not door.open or not door.interior.is_visible_in_tree() or door.cover.visible or house.floor_index != level:
                     quit(1)
                     return
-                if level == 0 and side > 0:
-                    check(player.health == player.max_health, "Путь через первый этаж проходит без урона")
                 if level == 2 and side > 0:
                     yield(walk("z", -1.05), "completed")
                     if not house.hud.interaction_button.visible:
                         printerr("У экзокостюма не появилась кнопка")
                         quit(1)
                         return
-                    var rack_suit = house.exosuit_pickup
+                    for pickup in [house.exosuit_pickup, house.weapon_pickup, house.implant_pickup]:
+                        var point = pickup.global_transform.origin
+                        var space = house.get_world().direct_space_state
+                        var pedestal_hit = space.intersect_ray(point + Vector3(-0.9, -0.06, 0),
+                                point + Vector3(0.9, -0.06, 0))
+                        var item_hit = space.intersect_ray(point + Vector3.UP * 2.5,
+                                point - Vector3.UP * 0.2)
+                        check(pedestal_hit.empty() and item_hit.get("collider") == pickup,
+                                "Столкновение есть только у предмета над подставкой")
+                    yield(screenshot("workshop"), "completed")
+                    var rack_suit = house.exosuit_pickup.get_node("BasicExosuit")
                     var rack_model = rack_suit.filename
                     var rack_frame = rack_suit.frame
                     var rack_color = rack_suit.rig.get_node("FrameMesh").material_override.albedo_color
@@ -242,6 +283,7 @@ func run():
                     yield(wait_frames(5), "completed")
                     check(house.weapon_pickup == null and player.attack_damage == 16.0 and player.attack_reach > 2.5
                             and player.attack_speed < 1.0, "Ударник устанавливается на руку, увеличивает дальность и урон, замедляет удар")
+                    check(armor.right_elbow_joint.has_node("RangeWeapon"), "На руке установлена модель ударника с полигона")
                     yield(walk("z", 0), "completed")
                     yield(walk("x", 8.85), "completed")
                     yield(walk("z", -3.0), "completed")
@@ -253,6 +295,12 @@ func run():
                     check(player.is_in_group("active_time_stop"), "Новый профиль активируется штатной способностью")
                     yield(walk("z", 0), "completed")
             yield(walk("x", 0), "completed")
+            if level == 0 and side < 0:
+                var room_exit_health = player.health
+                var room_exit_position = ambusher.translation
+                yield(wait_frames(75), "completed")
+                check(not ambusher.can_engage() and ambusher.attack_time < 0 and player.health == room_exit_health
+                        and ambusher.translation == room_exit_position, "После выхода враг остаётся в квартире и прекращает атаки")
         if level == 1:
             yield(walk("z", 4.25), "completed")
             yield(walk("x", 1.85), "completed")
@@ -268,11 +316,10 @@ func run():
             if level == 1:
                 yield(check_stair_wall(1), "completed")
             yield(walk("z", 0), "completed")
-    yield(walk("x", -7.3), "completed")
-    yield(walk("z", 0.9), "completed")
-    player.face_point(armored.global_transform.origin - Vector3.RIGHT)
+    health_before = player.health
+    yield(walk("x", -5), "completed")
     yield(wait_frames(140), "completed")
-    check(player.health < player.max_health and armored.health == armored.max_health,
+    check(player.health < health_before and armored.health == armored.max_health,
             "После получения костюма вооружённый враг наносит урон в обычном цикле боя")
     yield(walk("z", 0), "completed")
     yield(walk("x", 0), "completed")
@@ -298,6 +345,7 @@ func run():
             check(house.hud.interaction_button.text.begins_with("Выбить дверь"), "У двери на втором этаже появился пролом после получения костюма")
             check(guard.health > 0 and not house.breach_door.open, "Охранник жив за закрытой дверью")
             var guard_x = guard.translation.x
+            var backup_start = backup.translation
             press_interaction(true)
             yield(wait_frames(8), "completed")
             check(house.breach_door.open and house.breach_door.interior.is_visible_in_tree()
@@ -308,7 +356,13 @@ func run():
             check(guard.health == 0.0 and not guard.combat_enabled and guard.translation.x - guard_x > 2.0
                     and guard.landed and house.breach_complete, "Летящая дверь убивает охранника, отбрасывает его и обновляет цель")
             check(house.doors[2].locked and not house.doors[2].open, "Левая дверь второго этажа остаётся закрытой")
+            check(backup.translation == backup_start and backup.attack_time < 0 and not backup.can_engage(),
+                    "Пролом сам по себе не активирует второго врага")
+            health_before = player.health
             yield(walk("x", 6.2), "completed")
+            yield(wait_frames(110), "completed")
+            check(backup.can_engage() and backup.health == backup.max_health and player.health < health_before,
+                    "Второй враг за выбитой дверью атакует после входа")
             yield(walk("x", 0), "completed")
     check(house.floor_index == 0 and house.hud.mode == "play" and player.has_node("BasicExosuit"), "Можно пройти в квартиру и вернуться на первый этаж")
     player.receive_hit(armored, 500.0, false)
@@ -320,6 +374,7 @@ func run():
     house = current_scene
     player = house.get_node("Player")
     check(house.hud.mode == "briefing" and not house.breach_door.open and not house.breach_complete and house.exosuit_pickup != null
-            and player.health == player.max_health and not player.has_node("BasicExosuit"), "Повтор восстанавливает дверь, охранника, игрока и предметы")
+            and player.health == player.max_health and not player.has_node("BasicExosuit")
+            and get_nodes_in_group("fighters").size() == 10, "Повтор восстанавливает дверь, врагов, игрока и предметы")
     print("TENEMENT_FAILURES=", failures)
     quit(1 if failures else 0)

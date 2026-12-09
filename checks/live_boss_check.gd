@@ -34,7 +34,7 @@ func run():
     boss.global_transform.origin = Vector3(0,0,0)
     player.global_transform.origin = Vector3(0,0,-5)
     boss.chasing = true
-    boss.rotation.y = 0
+    boss.global_transform.basis = Basis.IDENTITY
     var camera = Camera.new()
     arena.add_child(camera)
     camera.global_transform.origin = Vector3(10,6,8)
@@ -58,14 +58,34 @@ func run():
     var expected_time = (Engine.get_physics_frames() - initial_frame) * 0.55 / Engine.iterations_per_second
     check(abs(boss.attack_time - initial_time - expected_time) < 0.003, "Таймер атаки обновляется один раз за физический кадр")
     check(boss.get_node("Pilot").left_shoulder.rotation.x != 0.65 or boss.get_node("Pilot").right_shoulder.rotation.x != 0.65, "Поза атаки не перезаписывается другим обработчиком")
-    yield(shot("res://checks/live-weakened-attack.png"),"completed")
+    yield(shot("user://live-weakened-attack.png"),"completed")
     for _i in range(3):
         boss.receive_hit(player,10)
     check(boss.combat_phase == boss.CombatPhase.ACTIVE, "Три попадания меняют фазу")
     check(boss.throws_enabled, "В активной фазе доступны машины")
-    check(is_equal_approx(boss.walk_speed, 3.4), "Восстановлена обычная скорость")
+    check(is_equal_approx(boss.walk_speed, 3.8), "Босс быстрее сближается в активной фазе")
     boss.hit_time = 0
     boss.stun_time = 0
+    boss.attack_time = -1
+    boss.attack_cooldown = 0
+    boss.attack_decision_in = 0
+    boss.next_attack = 0
+    boss.throw_cooldown = 10.0
+    boss.kick_cooldown = 10.0
+    player.face_point(player.global_transform.origin + Vector3.FORWARD)
+    var before_hit = player.health
+    yield(frames(24),"completed")
+    check(is_equal_approx(before_hit - player.health, 14.0), "Активный босс наносит 14 урона открытым прямым ударом")
+    player.hit_time = 0.0
+    player.face_point(boss.global_transform.origin)
+    var before_block = player.health
+    for _i in range(90):
+        yield(self, "physics_frame")
+        if player.health < before_block:
+            break
+    check(is_equal_approx(before_block - player.health, 3.5) and player.counter_time > 0.0,
+            "Блок усиленного удара пропускает четверть урона и открывает контрудар")
+
     boss.attack_time = -1
     boss.attack_cooldown = 0
     player.global_transform.origin = Vector3(-10,0,0)
@@ -92,7 +112,7 @@ func run():
     check(boss.global_transform.origin.distance_to(held_at) < 0.05, "Родительский ИИ не двигает босса во время подъёма")
     check(car.holder == boss and boss.get_node("Pilot").left_shoulder.rotation.x > 2, "Подъём сохраняется между настоящими физическими кадрами")
     check(player.health == health, "Во время подъёма не запускаются параллельные удары")
-    yield(shot("res://checks/live-pickup.png"),"completed")
+    yield(shot("user://live-pickup.png"),"completed")
     var idle_car = get_nodes_in_group("throwable_cars")[1]
     check(idle_car.moving_shadow == null, "Для стоящих машин не создаются и не обновляются динамические тени")
     print("LIVE_BOSS_FAILURES=",failures)

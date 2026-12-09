@@ -163,7 +163,7 @@ func run():
         tap("Начать")
         yield(self, "idle_frame")
         check(not paused and hud.mode == "play" and hud.step == -1, "Прямой вход запускает парковку без уроков")
-        check(not hud.player.has_implant and not hud.implant_button.visible and hud.player.pistol.rounds == 7,
+        check(not hud.player.has_implant and not hud.implant_button.visible and hud.player.firearm.rounds == 7,
                 "Подтверждённый профиль остаётся в тренировке, на парковке выдано семь патронов")
         hud.return_to_menu()
         yield(self, "idle_frame")

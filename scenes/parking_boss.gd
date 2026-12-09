@@ -39,7 +39,7 @@ var guarded_throw = false
 func receive_hit(attacker, amount, allow_block = true):
     return apply_parking_hit(attacker, amount, allow_block, allow_block)
 
-func receive_pistol_hit(attacker):
+func receive_firearm_hit(attacker, _amount):
     apply_parking_hit(attacker, min(max_health * 0.1, health - 1.0), false, true)
 
 func apply_parking_hit(attacker, amount, allow_block, count_hit):

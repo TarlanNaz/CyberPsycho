@@ -110,9 +110,12 @@ func combat_pose(attack_time, hit_time, block_time, kind = 1, contact_time = 0.4
 	right_hip.rotation.y = -body_turn * 0.8
 	rotation.z = 0.0
 
-func pistol_pose(recoil):
+func firearm_pose(recoil, support):
 	right_shoulder.rotation = Vector3(PI * 0.5 + 0.12 * recoil, 0.0, 0.0)
 	right_elbow_joint.rotation.x = 0.08 + 0.16 * recoil
+	if support:
+		left_shoulder.rotation = Vector3(1.40 + 0.12 * recoil, -0.60, 0.0)
+		left_elbow_joint.rotation.x = 0.30 + 0.16 * recoil
 
 func stun_pose(remaining):
 	combat_pose(-1.0, 0.0, 0.0)

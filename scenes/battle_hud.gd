@@ -21,7 +21,7 @@ var overlay
 var content
 var time_stop_filter = ColorRect.new()
 var implant_button
-var pistol_status
+var firearm_status
 var pause_button
 var interaction_button
 var house_objective
@@ -84,13 +84,13 @@ func build_interface():
     implant_button.margin_right = 0
     implant_button.margin_top = 56
     implant_button.margin_bottom = 108
-    pistol_status = UI.label($PlayerVitals, "", 16, UI.GOLD)
-    pistol_status.set_anchors_and_margins_preset(Control.PRESET_TOP_RIGHT)
-    pistol_status.margin_left = -164
-    pistol_status.margin_right = 0
-    pistol_status.margin_top = 57
-    pistol_status.align = Label.ALIGN_RIGHT
-    pistol_status.hide()
+    firearm_status = UI.label($PlayerVitals, "", 16, UI.GOLD)
+    firearm_status.set_anchors_and_margins_preset(Control.PRESET_TOP_RIGHT)
+    firearm_status.margin_left = -164
+    firearm_status.margin_right = 0
+    firearm_status.margin_top = 57
+    firearm_status.align = Label.ALIGN_RIGHT
+    firearm_status.hide()
     interaction_button = UI.button(self, "", self, "request_interaction", true)
     interaction_button.focus_mode = Control.FOCUS_NONE
     interaction_button.set_anchors_and_margins_preset(Control.PRESET_CENTER_BOTTOM)
@@ -149,7 +149,7 @@ func bind_fighters():
     player.connect("attack_started", self, "on_player_attack")
     player.connect("hit_received", self, "on_player_hit")
     player.connect("dashed", self, "on_player_dash")
-    player.connect("pistol_ammo_changed", self, "update_pistol_status")
+    player.connect("firearm_ammo_changed", self, "update_firearm_status")
     update_player_health(player.health, player.max_health)
     if player.get_parent().is_in_group("training_range"):
         training_range = player.get_parent()
@@ -368,7 +368,7 @@ func resume_world():
     reset_input()
     get_tree().paused = false
     implant_button.visible = player.has_implant
-    update_pistol_status(player.pistol.rounds if player.pistol else 0)
+    update_firearm_status()
     pause_button.show()
     $PlayerVitals.show()
     $BossVitals.visible = is_instance_valid(opponent)
@@ -605,9 +605,11 @@ func on_player_hit(blocked):
     if mode == "play" and step == 4 and blocked:
         advance_lesson()
 
-func update_pistol_status(rounds):
-    pistol_status.visible = player.starts_with_pistol or rounds > 0
-    pistol_status.text = "ПАТРОНЫ  %d / %d" % [rounds, player.PARKING_PISTOL.CAPACITY] if rounds > 0 else "КУЛАКИ"
+func update_firearm_status():
+    var weapon = player.firearm
+    firearm_status.visible = player.starts_with_pistol or (weapon and weapon.rounds > 0)
+    firearm_status.text = "ПАТРОНЫ  %d / %d" % [weapon.rounds, weapon.profile.capacity] \
+            if weapon and weapon.rounds > 0 else "КУЛАКИ"
 
 func update_player_health(current, maximum):
     $PlayerVitals/Bar.max_value = maximum
@@ -661,9 +663,9 @@ func build_range_display():
     player_label.hide()
     implant_button.margin_top = 82
     implant_button.margin_bottom = 134
-    pistol_status.margin_left = -241
-    pistol_status.margin_right = -62
-    pistol_status.margin_top = 94
+    firearm_status.margin_left = -241
+    firearm_status.margin_right = -62
+    firearm_status.margin_top = 94
     range_loadout_panel = PanelContainer.new()
     range_loadout_panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
     range_loadout_panel.add_stylebox_override("panel", MENU.box(Color("15232b"), Color("566e77")))
@@ -738,7 +740,7 @@ func finish_battle(attacker, victory):
     mode = "finishing"
     lesson_panel.hide()
     implant_button.hide()
-    pistol_status.hide()
+    firearm_status.hide()
     pause_button.hide()
     for fighter in get_tree().get_nodes_in_group("fighters"):
         fighter.disable_combat()

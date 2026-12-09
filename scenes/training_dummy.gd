@@ -6,7 +6,6 @@ const GEOMETRY = preload("res://scenes/scene_geometry.gd")
 const RUBBER = Color("272d34")
 const METAL = Color("687680")
 const PAD = Color("b97642")
-const PISTOL_DAMAGE = 30.0
 
 var combat_enabled = true
 var total_damage = 0.0
@@ -41,8 +40,8 @@ func _ready():
     center.rotation.x = PI * 0.5
     set_process(false)
 
-func receive_pistol_hit(attacker):
-    receive_hit(attacker, PISTOL_DAMAGE)
+func receive_firearm_hit(attacker, amount):
+    receive_hit(attacker, amount)
 
 func receive_hit(attacker, amount):
     if amount <= 0.0:

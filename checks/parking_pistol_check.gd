@@ -59,8 +59,8 @@ func run():
     var boss = hud.boss
     boss.set_physics_process(false)
     yield(frames(5), "completed")
-    check(player.pistol.rounds == 7 and hud.pistol_status.is_visible_in_tree()
-            and hud.pistol_status.text == "ПАТРОНЫ  7 / 7", "Пистолет в руке и семь патронов в интерфейсе")
+    check(player.firearm.rounds == 7 and hud.firearm_status.is_visible_in_tree()
+            and hud.firearm_status.text == "ПАТРОНЫ  7 / 7", "Пистолет в руке и семь патронов в интерфейсе")
     var key = InputEventKey.new()
     key.scancode = KEY_Q
     key.pressed = true
@@ -75,11 +75,11 @@ func run():
     click_at(player, boss_start)
     click_at(player, boss_start)
     yield(frames(4), "completed")
-    check(player.pistol.rounds == 6 and boss.health == 270.0, "Один дальний выстрел мышью при двух нажатиях за кадр")
+    check(player.firearm.rounds == 6 and boss.health == 270.0, "Один дальний выстрел мышью при двух нажатиях за кадр")
     yield(frames(20), "completed")
     touch_shot()
     yield(frames(20), "completed")
-    check(player.pistol.rounds == 5 and boss.health == 240.0, "Правое касание стреляет в выбранном направлении")
+    check(player.firearm.rounds == 5 and boss.health == 240.0, "Правое касание стреляет в выбранном направлении")
 
     boss.face_point(start)
     for shot in range(3, 8):
@@ -89,8 +89,8 @@ func run():
                 "После %d попаданий здоровье босса %.0f" % [shot, boss.health])
     check(boss.throws_enabled, "Три попадания пуль включают активную фазу босса")
     var discarded = player.get_parent().get_node_or_null("DiscardedPistol")
-    check(not player.pistol and discarded and discarded.linear_velocity.length() > 0.1
-            and hud.pistol_status.text == "КУЛАКИ", "После последнего выстрела пистолет летит в сторону")
+    check(not player.firearm and discarded and discarded.linear_velocity.length() > 0.1
+            and hud.firearm_status.text == "КУЛАКИ", "После последнего выстрела пистолет летит в сторону")
     boss.global_transform.origin = start + Vector3.FORWARD * 1.8
     boss.face_point(boss.global_transform.origin + Vector3.FORWARD)
     player.set_touch_aim(Vector2.UP)
@@ -106,7 +106,7 @@ func run():
     player = hud.player
     boss = hud.boss
     boss.set_physics_process(false)
-    check(player.pistol.rounds == 7 and boss.health == boss.max_health
+    check(player.firearm.rounds == 7 and boss.health == boss.max_health
             and not player.get_parent().has_node("DiscardedPistol"), "Повтор восстанавливает оружие, патроны и здоровье")
     var car_position = current_scene.get_node("Row1/Car0").global_transform.origin
     player.global_transform.origin = car_position + Vector3.BACK * 4.0
@@ -114,11 +114,11 @@ func run():
     yield(frames(5), "completed")
     click_at(player, boss.global_transform.origin)
     yield(frames(24), "completed")
-    check(player.pistol.rounds == 6 and boss.health == boss.max_health, "Машина останавливает выстрел и тратится патрон")
+    check(player.firearm.rounds == 6 and boss.health == boss.max_health, "Машина останавливает выстрел и тратится патрон")
     for _i in range(6):
         click_at(player, player.global_transform.origin + Vector3.LEFT * 5.0)
         yield(frames(24), "completed")
-    check(not player.pistol and boss.health == boss.max_health
-            and hud.pistol_status.text == "КУЛАКИ", "Последний промах тоже приводит к броску пистолета")
+    check(not player.firearm and boss.health == boss.max_health
+            and hud.firearm_status.text == "КУЛАКИ", "Последний промах тоже приводит к броску пистолета")
     print("PARKING_PISTOL_FAILURES=", failures)
     quit(failures)

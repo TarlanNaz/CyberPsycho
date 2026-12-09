@@ -134,6 +134,16 @@ func run():
     yield(frame(), "completed")
     check(hud.step == 6 and player.attack_kind == 3, "После блока правый стик запускает контратаку")
     yield(create_timer(0.7), "timeout")
+    check(hud.step == hud.SPARRING_STEP and not paused and partner.health == 24.0,
+            "После контратаки начинается короткий бой с тем же партнёром")
+    for _tick in range(900):
+        if hud.finished:
+            break
+        if partner.is_winding_up() or player.can_counter():
+            player.start_attack()
+        yield(self, "physics_frame")
+    check(hud.mode == "finishing", "Победа в спарринге запускает анимацию падения")
+    yield(create_timer(1.6), "timeout")
     check(hud.mode == "training_complete" and paused and not controls.visible
             and not hud.lesson_panel.visible, "Экран завершения останавливает тренировку")
     yield(screenshot("complete"), "completed")

@@ -20,6 +20,9 @@ func _ready():
     if not is_guided():
         opponent_index = selection
     opponent = OPPONENTS[opponent_index].scene.instance()
+    if is_guided():
+        opponent.max_health = 24.0
+        opponent.health_floor = 1.0
     opponent.target_path = NodePath("../Player")
     opponent.translation = $OpponentStart.translation
     opponent.rotation_degrees.y = 180.0

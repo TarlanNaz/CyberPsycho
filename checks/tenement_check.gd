@@ -201,7 +201,8 @@ func run():
                 if level == 0 and side > 0:
                     check(player.health == player.max_health, "Путь через первый этаж проходит без урона")
                 if level == 2 and side > 0:
-                    yield(walk("z", -1.05), "completed")
+                    yield(walk("z", -3.45), "completed")
+                    check(player.translation.z < -3.1, "Игрок проходит через подставку экзокостюма")
                     if not house.hud.interaction_button.visible:
                         printerr("У экзокостюма не появилась кнопка")
                         quit(1)
@@ -220,14 +221,15 @@ func run():
                             "Базовая рама и её окраска совпадают на стойке и на игроке")
                     check(house.hud.mission_tasks() == ["Выбей дверь квартиры № 4 на втором этаже."], "Цель обновляется после получения костюма")
                     yield(walk("x", 5.15), "completed")
-                    yield(walk("z", -3.0), "completed")
+                    yield(walk("z", -4.85), "completed")
+                    check(player.translation.z < -4.54, "Игрок проходит через подставку ударника")
                     press_interaction()
                     yield(wait_frames(5), "completed")
                     check(house.weapon_pickup == null and player.attack_damage == 16.0 and player.attack_reach > 2.5
                             and player.attack_speed < 1.0, "Ударник устанавливается на руку, увеличивает дальность и урон, замедляет удар")
-                    yield(walk("z", 0), "completed")
-                    yield(walk("x", 8.85), "completed")
-                    yield(walk("z", -3.0), "completed")
+                    yield(walk("z", -4.1), "completed")
+                    yield(walk("x", 9.55), "completed")
+                    check(player.translation.x > 9.29, "Игрок проходит через подставку импланта")
                     press_interaction(true)
                     yield(wait_frames(5), "completed")
                     check(house.implant_pickup == null and player.time_stop_duration == 2.0 and player.neural_recovery == 8.0,

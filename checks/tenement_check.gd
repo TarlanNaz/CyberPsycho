@@ -93,6 +93,23 @@ func walk(axis, target):
     for _i in range(4):
         yield(self, "physics_frame")
 
+func check_stair_wall(side):
+    yield(walk("z", -5.15), "completed")
+    var action = "walk_left" if side < 0 else "walk_right"
+    Input.action_press(action)
+    var reached_apartment = false
+    for _i in range(60):
+        yield(self, "physics_frame")
+        reached_apartment = reached_apartment or side * player.translation.x >= 3.0
+    Input.action_release(action)
+    var apartment = house.doors[2 if side < 0 else 3]
+    check(not reached_apartment and apartment.locked and not apartment.open and apartment.cover.visible,
+            "Боковой проход с лестницы в квартиру № %d закрыт" % (3 if side < 0 else 4))
+    if reached_apartment:
+        quit(1)
+        return
+    yield(walk("x", side * 1.5), "completed")
+
 func run():
     change_scene(ProjectSettings.get_setting("application/run/main_scene"))
     yield(wait_frames(6), "completed")
@@ -244,8 +261,12 @@ func run():
             yield(walk("z", 0), "completed")
         if level < 2:
             yield(walk("x", -1.5), "completed")
+            if level == 1:
+                yield(check_stair_wall(-1), "completed")
             yield(walk("z", -7.2), "completed")
             yield(walk("x", 1.5), "completed")
+            if level == 1:
+                yield(check_stair_wall(1), "completed")
             yield(walk("z", 0), "completed")
     yield(walk("x", -7.3), "completed")
     yield(walk("z", 0.9), "completed")

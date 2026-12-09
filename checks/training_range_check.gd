@@ -116,6 +116,9 @@ func run():
     change_scene(ProjectSettings.get_setting("application/run/main_scene"))
     yield(frames(), "completed")
     hud = current_scene.get_node("PlayerStart/Player/HUD")
+    var boss_armor = hud.boss.get_node("BasicExosuit")
+    var boss_parts = visible_meshes(boss_armor)
+    check(boss_armor.frame == boss_armor.Frame.HEAVY, "На парковке у босса тяжёлая рама")
     for caption in ["Начать", "Тренировка", "Тренировочный полигон"]:
         var button = find_button(hud.content, caption)
         check(button != null, "Пункт меню " + caption)
@@ -150,8 +153,10 @@ func run():
     check(light_parts < basic_parts and player.exosuit_walk_speed > 4.0 and player.strength == 2.0,
             "Лёгкая рама имеет меньше деталей, больше скорость и меньше силу")
     yield(equip(slot.SUIT, 2, true), "completed")
-    check(visible_meshes(player.get_node("BasicExosuit")) > basic_parts and player.exosuit_walk_speed < 3.5
+    var heavy_parts = visible_meshes(player.get_node("BasicExosuit"))
+    check(heavy_parts > basic_parts and player.exosuit_walk_speed < 3.5
             and player.strength == 5.0 and player.attack_time < 0.0, "Тяжёлая рама добавляет детали и силу, касание не запускает удар")
+    check(heavy_parts == boss_parts, "У тяжёлой рамы на полигоне и у босса одинаковый набор деталей")
 
     for i in range(3):
         yield(equip(slot.WEAPON, i, i == 1), "completed")
@@ -208,6 +213,19 @@ func run():
     check(not paused and room.selection == [1, -1, 1] and room.dummy.hit_count == 0, "Повтор сбрасывает сборку и попадания")
     room.player.get_node("HUD").return_to_menu()
     yield(frames(), "completed")
-    check(paused and current_scene.get_node("PlayerStart/Player/HUD").mode == "menu", "Пауза возвращает в главное меню")
+    hud = current_scene.get_node("PlayerStart/Player/HUD")
+    check(paused and hud.mode == "menu", "Пауза возвращает в главное меню")
+    for caption in ["Начать", "Тренировка", "Боец в экзокостюме"]:
+        var button = find_button(hud.content, caption)
+        if not button:
+            check(false, "Недоступен пункт меню " + caption)
+            quit(failures)
+            return
+        tap(button.get_global_rect().get_center())
+        yield(frames(), "completed")
+    var opponent = current_scene.get_node("Player/HUD").opponent
+    var sparring_armor = opponent.get_node("BasicExosuit")
+    check(sparring_armor.frame == sparring_armor.Frame.STANDARD and visible_meshes(sparring_armor) == basic_parts,
+            "В спарринге используется та же базовая рама, что и на полигоне")
     print("TRAINING_RANGE_FAILURES=", failures)
     quit(failures)

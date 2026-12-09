@@ -188,10 +188,18 @@ func run():
                         printerr("У экзокостюма не появилась кнопка")
                         quit(1)
                         return
+                    var rack_suit = house.exosuit_pickup
+                    var rack_model = rack_suit.filename
+                    var rack_frame = rack_suit.frame
+                    var rack_color = rack_suit.rig.get_node("FrameMesh").material_override.albedo_color
                     press_interaction()
                     yield(wait_frames(5), "completed")
                     check(player.has_node("BasicExosuit") and player.strength == 3.0 and not house.hud.interaction_button.visible,
                             "Костюм надевается ровно один раз штатной кнопкой")
+                    var armor = player.get_node("BasicExosuit")
+                    check(armor.filename == rack_model and armor.frame == rack_frame and armor.frame == armor.Frame.STANDARD
+                            and armor.rig.get_node("FrameMesh").material_override.albedo_color == rack_color,
+                            "Базовая рама и её окраска совпадают на стойке и на игроке")
                     check(house.hud.mission_tasks() == ["Выбей дверь квартиры № 4 на втором этаже."], "Цель обновляется после получения костюма")
                     yield(walk("x", 5.15), "completed")
                     yield(walk("z", -3.0), "completed")

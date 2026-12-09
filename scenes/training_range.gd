@@ -2,7 +2,7 @@ extends Spatial
 
 signal loadout_changed
 
-const GEOMETRY = preload("res://scenes/training_range_geometry.gd")
+const GEOMETRY = preload("res://scenes/scene_geometry.gd")
 const DUMMY = preload("res://scenes/training_dummy.gd")
 const EQUIPMENT = preload("res://scenes/training_equipment.gd")
 const GRAPHITE = Color("202a31")
@@ -205,8 +205,8 @@ func fit_suit():
     var index = selection[Slot.SUIT]
     var frame = EQUIPMENT.SUITS[index]
     var suit = EQUIPMENT.EXOSUIT.instance()
+    suit.frame = index
     player.mount_exosuit(suit, frame.strength, frame.speed)
-    kit.decorate_suit(suit, index)
 
 func fit_weapon():
     var index = selection[Slot.WEAPON]

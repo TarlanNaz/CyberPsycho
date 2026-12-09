@@ -2,7 +2,7 @@ extends StaticBody
 
 signal damage_recorded(amount, total, hits)
 
-const GEOMETRY = preload("res://scenes/training_range_geometry.gd")
+const GEOMETRY = preload("res://scenes/scene_geometry.gd")
 const RUBBER = Color("272d34")
 const METAL = Color("687680")
 const PAD = Color("b97642")

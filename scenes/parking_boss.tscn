@@ -10,3 +10,6 @@ is_boss = true
 counter_chance = 1.0
 counter_reaction = 0.18
 counter_on_counter = true
+
+[node name="BasicExosuit" parent="." index="3"]
+frame = 2

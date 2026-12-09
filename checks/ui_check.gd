@@ -77,9 +77,16 @@ func run():
     check(press(hud.content, "Обучение"), "Обучение доступно из меню тренировки")
     yield(frame(), "completed")
     current_hud("Player/HUD")
-    check(not paused and partner == hud.training.opponent and not partner.is_physics_processing()
+    check(not paused and partner == hud.training.opponent and partner.is_physics_processing() and partner.target == null
             and not is_instance_valid(hud.boss), "На отдельной арене партнёр ждёт до урока блока")
 
+    yield(self, "physics_frame")
+    yield(self, "physics_frame")
+    check(is_equal_approx(partner.get_node("Pilot").left_elbow_joint.rotation.x, 1.7), "Партнёр держит боевую стойку во время ожидания")
+    partner.receive_hit(player, 1.0, false)
+    yield(create_timer(0.10), "timeout")
+    check(partner.hit_time > 0.0 and partner.get_node("Pilot").rotation.x > 0.0,
+            "Партнёр показывает отдачу от учебного удара")
     yield(walk("walk_right"), "completed")
     check(hud.step == 0 and hud.movement_step == 0, "Неверное направление не засчитывается")
     var actions = ["walk_left", "walk_right", "walk_forward", "walk_back"]
@@ -107,7 +114,7 @@ func run():
     touch(0, dash_position, true)
     touch(0, dash_position, false)
     yield(frame(), "completed")
-    if not check(hud.step == 4 and partner.is_physics_processing(), "Двойное отклонение запускает рывок и включает партнёра"):
+    if not check(hud.step == 4 and partner.target == player, "Двойное отклонение запускает рывок и включает партнёра"):
         quit(failures)
         return
     yield(create_timer(0.25), "timeout")
@@ -208,7 +215,7 @@ func run():
     yield(frame(), "completed")
     current_hud("Player/HUD")
     check(hud.mode == "play" and hud.step == 0 and hud.movement_step == 0
-            and not partner.is_physics_processing(), "Перезапуск сохраняет режим и возвращает первый урок")
+            and partner.target == null, "Перезапуск сохраняет режим и возвращает первый урок")
     hud.pause_button.emit_signal("pressed")
     check(press(hud.content, "Пропустить обучение"), "В паузе доступен пропуск обучения")
     yield(frame(), "completed")

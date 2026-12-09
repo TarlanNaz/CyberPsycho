@@ -393,7 +393,7 @@ func start_tutorial():
     previous_position = player.global_transform.origin
     movement_step = 0
     movement_progress = 0.0
-    opponent.set_physics_process(false)
+    opponent.target = null
     update_lesson()
     resume_world()
 
@@ -581,7 +581,7 @@ func advance_lesson():
     step += 1
     turn_origin = player.get_node("Pilot").facing_yaw
     if step == 4:
-        opponent.set_physics_process(true)
+        opponent.target = player
     update_lesson()
 
 func update_lesson():

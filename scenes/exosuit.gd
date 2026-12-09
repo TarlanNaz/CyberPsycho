@@ -11,6 +11,11 @@ export(Frame) var frame = Frame.STANDARD
 
 var geo = GEOMETRY.new()
 
+func set_accent_color(color):
+    # Материалы в geo принадлежат конкретному костюму.
+    for lit in [true, false]:
+        geo.material(COLORS[frame], lit).albedo_color = color
+
 func _ready():
     var accent = COLORS[frame]
     var armor = geo.material(Color("5b737e") if frame != Frame.HEAVY else Color("71564e"))

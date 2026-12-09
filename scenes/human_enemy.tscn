@@ -1,4 +1,4 @@
-[gd_scene load_steps=6 format=2]
+[gd_scene load_steps=4 format=2]
 
 [ext_resource path="res://scenes/human.tscn" type="PackedScene" id=1]
 [ext_resource path="res://scenes/enemy.gd" type="Script" id=2]
@@ -7,19 +7,9 @@
 radius = 0.475
 height = 2.28
 
-[sub_resource type="SpatialMaterial" id=2]
-albedo_color = Color( 0.55, 0.15, 0.15, 1 )
-
-[sub_resource type="CylinderMesh" id=3]
-material = SubResource( 2 )
-top_radius = 0.25
-bottom_radius = 0.205
-height = 0.36
-radial_segments = 8
-rings = 0
-
 [node name="HumanEnemy" type="KinematicBody"]
 script = ExtResource( 2 )
+appearance = 0
 max_health = 70.0
 walk_speed = 3.8
 attack_damage = 7.0
@@ -36,8 +26,3 @@ shape = SubResource( 1 )
 
 [node name="Pilot" parent="." instance=ExtResource( 1 )]
 scale = Vector3( 1.25, 1.25, 1.25 )
-
-[node name="Vest" type="MeshInstance" parent="Pilot"]
-translation = Vector3( 0, 1.22, 0 )
-scale = Vector3( 1, 1, 0.72 )
-mesh = SubResource( 3 )

@@ -11,6 +11,7 @@ const HUMAN_ENEMY = preload("res://scenes/human_enemy.tscn")
 const IMPLANT_ENEMY = preload("res://scenes/implant_enemy.tscn")
 const SUIT_ENEMY = preload("res://scenes/enemy.tscn")
 const RESIDENT = preload("res://scenes/tenement_enemy.gd")
+const LOOK = preload("res://scenes/enemy_appearance.gd").Profile
 const THROWABLE = preload("res://scenes/tenement_throwable.gd")
 const DOOR_SIZE = Vector3(0.12, 2.24, 1.66)
 const WEAPON_COLOR = Color("d29743")
@@ -124,7 +125,7 @@ func build_floor(index):
     block(rooms, Vector3(0,-0.2,3.25), Vector3(6,0.4,9.5), FLOORS[index])
     if index == 0:
         block(rooms, Vector3(0,-0.2,-4.75), Vector3(6,0.4,6.5), FLOORS[index])
-        var lookout = add_resident(rooms, HUMAN_ENEMY, Vector3(1.65, 0.02, 1.55), 27.0, 3.0)
+        var lookout = add_resident(rooms, HUMAN_ENEMY, LOOK.LOOKOUT, Vector3(1.65, 0.02, 1.55), 27.0, 3.0)
         lookout.face_point(player.global_transform.origin)
     add_prop(rooms, Vector3(-1.85, 0.32, 3.15), "канистру", Vector3(0.50, 0.64, 0.34), Color("4c9a9c"), 1.0)
     if index > 0:
@@ -156,18 +157,18 @@ func build_floor(index):
 func furnish_apartment(interior, number):
     match number:
         2:
-            var enemy = add_resident(interior, IMPLANT_ENEMY, Vector3(8.7, 0.02, -1.3), 34.0, 4.0)
+            var enemy = add_resident(interior, IMPLANT_ENEMY, LOOK.RUNNER, Vector3(8.7, 0.02, -1.3), 34.0, 4.0)
             enemy.dash_speed = 7.0
             enemy.dash_duration = 0.22
             enemy.dash_interval = 3.0
             enemy.dash_recovery = 0.7
         4:
-            var guard = add_resident(interior, HUMAN_ENEMY, Vector3(4.65, 0.02, 0), 30.0, 3.0)
+            var guard = add_resident(interior, HUMAN_ENEMY, LOOK.GUARD, Vector3(4.65, 0.02, 0), 30.0, 3.0)
             guard.breach_guard = true
             guard.collision_layer |= THROWABLE.BREACH_TARGET_LAYER
             guard.connect("defeated", self, "complete_breach")
         5:
-            var enemy = add_resident(interior, SUIT_ENEMY, Vector3(-7.3, 0.02, 2.5), 43.0, 6.0)
+            var enemy = add_resident(interior, SUIT_ENEMY, LOOK.MECHANIC, Vector3(-7.3, 0.02, 2.5), 43.0, 6.0)
             install_weapon(enemy)
         6:
             var stand = block(interior, Vector3(7, 0.06, -2.4), Vector3(1.6, 0.12, 1.4), Color("293843"))
@@ -179,9 +180,10 @@ func furnish_apartment(interior, number):
             weapon_pickup = add_pickup(interior, Vector3(5.15, 0.17, -4.1), Vector3(0.45, 0.21, 0.52), WEAPON_COLOR)
             implant_pickup = add_pickup(interior, Vector3(8.85, 0.17, -4.1), Vector3(0.34, 0.19, 0.28), IMPLANT_COLOR)
 
-func add_resident(interior, scene, pos, health, damage):
+func add_resident(interior, scene, appearance, pos, health, damage):
     var enemy = scene.instance()
     enemy.set_script(RESIDENT)
+    enemy.appearance = appearance
     enemy.max_health = health
     enemy.attack_damage = damage
     enemy.attack_reach = 2.1

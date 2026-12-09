@@ -10,6 +10,7 @@ onready var player = get_parent()
 var house = null
 var boss = null
 var training = null
+var training_range = null
 var opponent = null
 var opponent_label
 var player_label
@@ -23,6 +24,11 @@ var implant_button
 var pause_button
 var house_action_button
 var house_objective
+var range_panel
+var range_damage
+var range_total
+var range_popup
+var range_popup_left = 0.0
 var lesson_panel
 var lesson_title
 var lesson_quote
@@ -132,6 +138,11 @@ func bind_fighters():
     player.connect("hit_received", self, "on_player_hit")
     player.connect("dashed", self, "on_player_dash")
     update_player_health(player.health, player.max_health)
+    if player.get_parent().is_in_group("training_range"):
+        training_range = player.get_parent()
+        build_range_display()
+        start_battle()
+        return
     var training_rooms = get_tree().get_nodes_in_group("enemy_training")
     if not training_rooms.empty():
         training = training_rooms[0]
@@ -190,6 +201,9 @@ func clear_content(kicker, title, subtitle, menu_screen = false):
     $TouchControls.hide()
     $PlayerVitals.hide()
     $BossVitals.hide()
+    if range_panel:
+        range_panel.hide()
+        range_popup.hide()
 
 func show_menu(focused = "Начать"):
     mode = "menu"
@@ -262,12 +276,18 @@ func show_levels(selected = 1):
 
 func show_training():
     mode = "training_select"
-    clear_content("", "Тренировка", "Пройди обучение или выбери соперника для свободного поединка.", true)
+    clear_content("", "Тренировка", "Испытай сборку на полигоне, пройди обучение или выбери соперника.", true)
     var column = menu_column()
-    MENU.button(column, "Обучение", self, "open_training", true, [TRAINING.GUIDED_LESSON]).grab_focus()
+    MENU.button(column, "Тренировочный полигон", self, "open_training_range", true).grab_focus()
+    MENU.button(column, "Обучение", self, "open_training", false, [TRAINING.GUIDED_LESSON])
     for index in range(TRAINING.OPPONENTS.size()):
         MENU.button(column, TRAINING.OPPONENTS[index].name, self, "open_training", false, [index])
     MENU.button(column, "Назад", self, "show_levels", false, [0])
+
+func open_training_range():
+    reset_input()
+    get_tree().paused = false
+    get_tree().change_scene("res://scenes/training_range.tscn")
 
 func open_training(index):
     reset_input()
@@ -336,6 +356,8 @@ func resume_world():
     pause_button.show()
     $PlayerVitals.show()
     $BossVitals.visible = is_instance_valid(opponent)
+    if range_panel:
+        range_panel.show()
     $TouchControls.set_process_unhandled_input(true)
     $TouchControls.visible = mobile
     lesson_panel.visible = step >= 0
@@ -376,7 +398,9 @@ func pause_battle():
         return
     mode = "pause"
     freeze_world()
-    if training:
+    if training_range:
+        clear_content("ТРЕНИРОВКА  /  ПАУЗА", "Тренировочный полигон", "")
+    elif training:
         var title = "Обучение" if training.is_guided() else "Поединок"
         var subtitle = "" if training.is_guided() else training.opponent_name()
         clear_content("ТРЕНИРОВКА  /  ПАУЗА", title, subtitle)
@@ -425,7 +449,7 @@ func back_from_help():
         pause_battle()
 
 func return_to_menu():
-    if house or training:
+    if house or training or training_range:
         get_tree().paused = false
         clear_hit_effects()
         get_tree().change_scene("res://scenes/arena.tscn")
@@ -440,7 +464,7 @@ func quit_game():
 func restart_level():
     if training:
         get_tree().set_meta(TRAINING.SELECTION, training.selection)
-    elif not house:
+    elif not house and not training_range:
         get_tree().set_meta("parking_start", true)
     retry()
 
@@ -489,9 +513,11 @@ func _input(event):
         elif mode == "pause":
             continue_battle()
 
-func _process(_delta):
+func _process(delta):
     if is_instance_valid(house):
         update_house_controls()
+    if training_range and mode == "play":
+        update_range_popup(delta)
     time_stop_filter.visible = mode == "play" and not get_tree().paused and player.time_stop_left > 0.0
     if time_stop_filter.visible:
         var elapsed = player.time_stop_duration - player.time_stop_left
@@ -580,6 +606,45 @@ func update_house_controls():
 func request_house_action():
     if mode == "play" and not get_tree().paused and is_instance_valid(house):
         house.action_requested = true
+
+func build_range_display():
+    range_panel = PanelContainer.new()
+    range_panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
+    range_panel.rect_position = Vector2(24, 16)
+    range_panel.rect_min_size.x = 218
+    range_panel.add_stylebox_override("panel", MENU.box(Color("15232b"), Color("566e77")))
+    add_child(range_panel)
+    var lines = VBoxContainer.new()
+    lines.mouse_filter = Control.MOUSE_FILTER_IGNORE
+    range_panel.add_child(lines)
+    UI.label(lines, "МАНЕКЕН", 13, MENU.TEAL)
+    range_damage = UI.label(lines, "Последний удар  —", 19)
+    range_total = UI.label(lines, "Всего  0   /   Попаданий  0", 14, UI.MUTED)
+    range_popup = UI.label(self, "", 34, UI.GOLD)
+    range_popup.get_font("font").outline_size = 3
+    range_popup.get_font("font").outline_color = Color("10171c")
+    range_popup.hide()
+    training_range.dummy.connect("damage_recorded", self, "show_range_damage")
+
+func show_range_damage(amount, total, hits):
+    range_damage.text = "Последний удар  %s" % format_damage(amount)
+    range_total.text = "Всего  %s   /   Попаданий  %d" % [format_damage(total), hits]
+    range_popup.text = "-" + format_damage(amount)
+    range_popup_left = 0.95
+    update_range_popup(0.0)
+
+func format_damage(value):
+    return ("%.1f" % value).trim_suffix(".0")
+
+func update_range_popup(delta):
+    range_popup_left = max(0.0, range_popup_left - delta)
+    range_popup.visible = range_popup_left > 0.0
+    if range_popup.visible:
+        var target = training_range.dummy.global_transform.origin + Vector3.UP * 2.45
+        var screen_position = player.camera.unproject_position(target)
+        range_popup.rect_position = screen_position - Vector2(range_popup.get_minimum_size().x * 0.5,
+                24.0 + (0.95 - range_popup_left) * 55.0)
+        range_popup.modulate.a = min(1.0, range_popup_left * 4.0)
 
 func finish_battle(attacker, victory):
     if finished:

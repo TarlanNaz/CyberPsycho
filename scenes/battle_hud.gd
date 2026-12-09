@@ -20,6 +20,7 @@ var level_number = 1
 var overlay
 var content
 var time_stop_filter = ColorRect.new()
+var implant_status
 var implant_button
 var pause_button
 var interaction_button
@@ -83,6 +84,14 @@ func build_interface():
     implant_button.margin_right = 0
     implant_button.margin_top = 56
     implant_button.margin_bottom = 108
+    implant_status = UI.label(self, "", 16, UI.GOLD)
+    implant_status.align = Label.ALIGN_CENTER
+    implant_status.mouse_filter = Control.MOUSE_FILTER_IGNORE
+    implant_status.set_anchors_and_margins_preset(Control.PRESET_CENTER_TOP)
+    implant_status.margin_left = -228
+    implant_status.margin_right = 228
+    implant_status.margin_top = 64
+    implant_status.hide()
     interaction_button = UI.button(self, "", self, "request_interaction", true)
     interaction_button.focus_mode = Control.FOCUS_NONE
     interaction_button.set_anchors_and_margins_preset(Control.PRESET_CENTER_BOTTOM)
@@ -348,6 +357,7 @@ func show_briefing():
 func freeze_world():
     reset_input()
     get_tree().paused = true
+    update_implant_display()
 
 func reset_input():
     $TouchControls.notification(NOTIFICATION_PAUSED)
@@ -531,13 +541,7 @@ func _process(delta):
     if training_range and mode == "play":
         update_range_popup(delta)
         update_range_interaction()
-    time_stop_filter.visible = mode == "play" and not get_tree().paused and player.time_stop_left > 0.0
-    if time_stop_filter.visible:
-        var elapsed = player.time_stop_duration - player.time_stop_left
-        time_stop_filter.material.set_shader_param("elapsed", elapsed)
-        time_stop_filter.material.set_shader_param("strength", smoothstep(0.0, 0.18, player.time_stop_left))
-    if mode == "play":
-        implant_button.set_implant_state(player.time_stop_left, player.recovery_left, player.neural_recovery)
+    update_implant_display()
     if mode != "play" or get_tree().paused or step < 0:
         return
     if step == 0:
@@ -557,6 +561,34 @@ func _process(delta):
         advance_lesson()
     elif step == 6 and player.attack_time < 0.0:
         finish_tutorial()
+
+func update_implant_display():
+    var status = ""
+    if mode != "play" or get_tree().paused:
+        time_stop_filter.hide()
+        implant_status.hide()
+        return
+    var owner = player.time_stop_owner()
+    time_stop_filter.visible = owner != null
+    implant_button.set_implant_state(player.time_stop_left, player.recovery_left, player.neural_recovery)
+    if owner != null:
+        var elapsed = owner.time_stop_duration - owner.time_stop_left
+        time_stop_filter.material.set_shader_param("elapsed", elapsed)
+        time_stop_filter.material.set_shader_param("strength", smoothstep(0.0, 0.18, owner.time_stop_left))
+        if owner != player:
+            status = "Враг остановил время · %.1f с" % owner.time_stop_left
+            if player.time_stop_waiting:
+                status += " · отсчёт с первого действия"
+            elif player.time_stop_left > 0.0:
+                status += " · твой ход %.1f с" % min(player.time_stop_left, owner.time_stop_left)
+            elif player.recovery_left <= 0.0 and player.stun_time <= 0.0:
+                status += " · ответь имплантом" if mobile else " · ответь по Q"
+        elif not get_tree().get_nodes_in_group("countering_time_stop").empty():
+            status = "Враг тоже движется"
+    elif not get_tree().get_nodes_in_group("charging_time_stop").empty():
+        status = "Враг готовит остановку времени"
+    implant_status.text = status
+    implant_status.visible = not status.empty()
 
 func advance_lesson():
     step += 1

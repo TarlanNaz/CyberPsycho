@@ -64,6 +64,8 @@ func update_doors(delta):
     var position = player.translation
     var travel_x = position.x - previous_position.x
     previous_position = position
+    if player.time_stop_owner() != null:
+        return
     for door in doors:
         if door.locked:
             continue
@@ -161,6 +163,8 @@ func furnish_apartment(interior, number):
             enemy.dash_duration = 0.22
             enemy.dash_interval = 3.0
             enemy.dash_recovery = 0.7
+            enemy.time_stop_duration = 2.0
+            enemy.neural_recovery = 16.0
         4:
             var guard = add_resident(interior, HUMAN_ENEMY, Vector3(4.65, 0.02, 0), 30.0, 3.0)
             guard.breach_guard = true
@@ -234,7 +238,7 @@ func interaction():
         return {"text": "Надеть экзокостюм", "target": exosuit_pickup}
     if player.has_node("BasicExosuit") and nearby(weapon_pickup):
         return {"text": "Установить ударник", "target": weapon_pickup}
-    if nearby(implant_pickup):
+    if player.time_stop_left <= 0.0 and nearby(implant_pickup):
         return {"text": "Сменить имплант", "target": implant_pickup}
     var closest = null
     var closest_distance = INF
@@ -252,6 +256,7 @@ func perform_interaction():
     var offer = interaction()
     if offer.empty():
         return
+    player.time_stop_waiting = false
     var item = offer.target
     if item == held_prop:
         item.launch(player, player.facing_forward())
@@ -349,5 +354,5 @@ func _physics_process(delta):
         update_prop_visibility()
     if action_requested:
         action_requested = false
-        if hud.mode == "play":
+        if hud.mode == "play" and player.can_act_in_stopped_time():
             perform_interaction()

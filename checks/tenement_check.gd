@@ -34,12 +34,12 @@ func tap_button(button):
         Input.parse_input_event(event)
 
 func interaction_position():
-    var center = house.hud.house_action_button.get_global_rect().get_center()
+    var center = house.hud.interaction_button.get_global_rect().get_center()
     return get_root().get_final_transform().xform(center)
 
 func press_interaction(touch = false):
     if touch:
-        tap_button(house.hud.house_action_button)
+        tap_button(house.hud.interaction_button)
         return
     for pressed in [true, false]:
         var event = InputEventKey.new()
@@ -184,13 +184,13 @@ func run():
                     check(player.health == player.max_health, "Путь через первый этаж проходит без урона")
                 if level == 2 and side > 0:
                     yield(walk("z", -1.05), "completed")
-                    if not house.hud.house_action_button.visible:
+                    if not house.hud.interaction_button.visible:
                         printerr("У экзокостюма не появилась кнопка")
                         quit(1)
                         return
                     press_interaction()
                     yield(wait_frames(5), "completed")
-                    check(player.has_node("BasicExosuit") and player.strength == 3.0 and not house.hud.house_action_button.visible,
+                    check(player.has_node("BasicExosuit") and player.strength == 3.0 and not house.hud.interaction_button.visible,
                             "Костюм надевается ровно один раз штатной кнопкой")
                     check(house.hud.mission_tasks() == ["Выбей дверь квартиры № 4 на втором этаже."], "Цель обновляется после получения костюма")
                     yield(walk("x", 5.15), "completed")
@@ -248,7 +248,7 @@ func run():
             player.touch_aim = Vector2.ZERO
             yield(walk("z", 0), "completed")
             yield(walk("x", 1.85), "completed")
-            check(house.hud.house_action_button.text.begins_with("Выбить дверь"), "У двери на втором этаже появился пролом после получения костюма")
+            check(house.hud.interaction_button.text.begins_with("Выбить дверь"), "У двери на втором этаже появился пролом после получения костюма")
             check(guard.health > 0 and not house.breach_door.open, "Охранник жив за закрытой дверью")
             var guard_x = guard.translation.x
             press_interaction(true)

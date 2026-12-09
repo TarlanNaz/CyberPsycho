@@ -27,6 +27,8 @@ var recoil_car = null
 const CAR_RECOIL_DURATION = 0.6
 const GUARD_KICK_RECOIL_DURATION = 0.35
 var recoil_duration = CAR_RECOIL_DURATION
+var exosuit_strength_bonus = 0.0
+var exosuit_walk_speed = EXOSUIT_WALK_SPEED
 
 var time_stop_duration = IMPLANT_PROFILES.OPTIONS[0].duration
 var neural_recovery = IMPLANT_PROFILES.OPTIONS[0].recovery
@@ -61,15 +63,23 @@ func _ready():
 func equip_exosuit():
     if has_node("BasicExosuit") or not combat_enabled:
         return false
-    var suit = BASIC_EXOSUIT.instance()
+    mount_exosuit(BASIC_EXOSUIT.instance(), 2.0, EXOSUIT_WALK_SPEED)
+    return true
+
+func mount_exosuit(suit, strength_bonus, walk_speed):
+    var previous = get_node_or_null("BasicExosuit")
+    if previous:
+        previous.queue_free()
+        remove_child(previous)
     suit.scale = $Pilot.scale
     suit.facing_yaw = $Pilot.facing_yaw
     suit.phase = $Pilot.phase
     suit.weight = $Pilot.weight
     add_child(suit)
-    strength += 2.0
+    strength += strength_bonus - exosuit_strength_bonus
+    exosuit_strength_bonus = strength_bonus
+    exosuit_walk_speed = walk_speed
     animate_combat()
-    return true
 
 func _unhandled_input(event):
     if event is InputEventMouse and (event.device == -1 or OS.get_ticks_msec() < ignore_mouse_until):
@@ -151,7 +161,7 @@ func _physics_process(delta):
                 min(12.0 * delta, 1.0))
 
     vertical_speed -= GRAVITY * delta
-    var walk_speed = EXOSUIT_WALK_SPEED if has_node("BasicExosuit") else WALK_SPEED
+    var walk_speed = exosuit_walk_speed if has_node("BasicExosuit") else WALK_SPEED
     var velocity = movement * walk_speed * combat_movement_scale()
     if dash_time > 0.0:
         velocity = dash_direction * 10.0

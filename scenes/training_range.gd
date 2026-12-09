@@ -1,16 +1,27 @@
 extends Spatial
 
+signal loadout_changed
+
 const GEOMETRY = preload("res://scenes/training_range_geometry.gd")
 const DUMMY = preload("res://scenes/training_dummy.gd")
+const EQUIPMENT = preload("res://scenes/training_equipment.gd")
 const GRAPHITE = Color("202a31")
 const STEEL = Color("465964")
 const FLOOR = Color("344149")
 const GOLD = Color("f2bb5b")
 const TEAL = Color("66dece")
 const BLUE = Color("8baeff")
+enum Slot { SUIT, WEAPON, CHIP }
 
 var geo = GEOMETRY.new()
+var kit = EQUIPMENT.new(geo)
 var dummy
+var samples = []
+var selection = [1, -1, 1]
+var action_requested = false
+var base_damage
+var base_reach
+var base_tempo
 onready var player = $Player
 
 func _ready():
@@ -20,7 +31,19 @@ func _ready():
     build_target()
     player.view_pivot.follow_bounds = Rect2(-0.9, -1.6, 1.8, 0.6)
     player.view_pivot.global_transform.origin = player.view_pivot.follow_target()
+    player.camera.rotation_degrees.x = -54.0
+    player.camera.translation = Vector3(0, 18.7, 13.59)
     player.camera.size = 17.6
+    base_damage = player.attack_damage
+    base_reach = player.attack_reach
+    base_tempo = player.attack_speed
+    fit_suit()
+    update_attack()
+
+func _physics_process(_delta):
+    if action_requested:
+        action_requested = false
+        equip_sample()
 
 func build_hall():
     var hall = $Hall
@@ -67,18 +90,43 @@ func build_tables():
         geo.box(table, Vector3(-side * 1.255, 0.99, 0), Vector3(0.055, 0.08, 7.35), color, false)
         geo.box(table, Vector3(0, 1.18, -3.67), Vector3(2.52, 0.23, 0.16), GRAPHITE)
         geo.sign(table, Vector3(0, 1.6, -3.75), caption, color, 0.029)
+        for index in range(3):
+            var z = (index - 1) * 2.23
+            var point = Vector3(0, 1.12, z)
+            var slot = Slot.WEAPON if side == -1 else Slot.CHIP
+            var item = EQUIPMENT.WEAPONS[index] if slot == Slot.WEAPON else EQUIPMENT.CHIPS[index]
+            var caption_item = item.name if slot == Slot.WEAPON else item.profile.name
+            geo.box(table, point, Vector3(1.93, 0.08, 1.75), GRAPHITE)
+            var marker = geo.box(table, point + Vector3(-side * 0.93, 0.049, 0),
+                    Vector3(0.055, 0.019, 1.54), STEEL, false)
+            if slot == Slot.WEAPON:
+                kit.add_weapon(table, index, point + Vector3(0, 0.32, -0.28), 1.75, -PI * 0.5)
+            else:
+                kit.add_chip(table, index, point + Vector3(0, 0.035, -0.14))
+            geo.sign(table, point + Vector3(0, 0.19, 0.65), caption_item, item.color, 0.024)
+            add_sample(slot, index, caption_item, item, Vector3(side * 6.5, 0, z), marker)
 
 func build_suit_bay():
     var bay = $Hall
     geo.box(bay, Vector3(0, 0.018, -5.9), Vector3(10.3, 0.023, 3.7), GRAPHITE)
     geo.box(bay, Vector3(0, 0.034, -4.08), Vector3(10.3, 0.018, 0.055), TEAL, false)
     geo.sign(bay, Vector3(0, 3.3, -7.03), "ЭКЗОКОСТЮМЫ", TEAL, 0.031)
-    for x in [-3.35, 0.0, 3.35]:
+    for index in range(3):
+        var x = (index - 1) * 3.35
+        var item = EQUIPMENT.SUITS[index]
+        var stand = StaticBody.new()
+        bay.add_child(stand)
+        geo.collider(stand, Vector3(x, 0.24, -5.85), Vector3(1.99, 0.48, 1.93))
         geo.drum(bay, Vector3(x, 0.13, -5.85), 1.19, 0.25, STEEL, 8)
         geo.drum(bay, Vector3(x, 0.27, -5.85), 1.08, 0.055, GRAPHITE, 8)
         geo.box(bay, Vector3(x, 1.35, -7.19), Vector3(2.2, 2.66, 0.19), STEEL)
         for side in [-1, 1]:
-            geo.box(bay, Vector3(x + side * 1.01, 1.4, -7.06), Vector3(0.065, 2.33, 0.085), TEAL, false)
+            geo.box(bay, Vector3(x + side * 1.01, 1.4, -7.06), Vector3(0.065, 2.33, 0.085), item.color, false)
+        geo.box(bay, Vector3(x, 1.19, -6.42), Vector3(0.14, 1.8, 0.17), GRAPHITE)
+        kit.display_suit(index, bay, Vector3(x, 0.31, -5.85))
+        var marker = geo.box(bay, Vector3(x, 0.05, -4.58), Vector3(1.35, 0.03, 0.075), STEEL, false)
+        geo.sign(bay, Vector3(x, 0.41, -4.67), item.name, item.color, 0.027)
+        add_sample(Slot.SUIT, index, item.name, item, Vector3(x, 0, -4.25), marker)
 
 func build_target():
     var target = $Hall
@@ -98,3 +146,95 @@ func build_target():
     dummy = DUMMY.new()
     dummy.name = "Dummy"
     add_child(dummy)
+
+func add_sample(slot, index, caption, item, point, marker):
+    var sample = {"slot": slot, "index": index, "name": caption, "detail": item.detail,
+            "color": item.color, "point": point, "marker": marker}
+    samples.append(sample)
+    mark_sample(sample)
+
+func mark_sample(sample):
+    var equipped = selection[sample.slot] == sample.index
+    sample.marker.material_override = geo.material(sample.color if equipped else STEEL, not equipped)
+
+func interaction():
+    var point = Vector3(player.translation.x, 0, player.translation.z)
+    var nearest = {}
+    var distance = 1.14 * 1.14
+    for sample in samples:
+        var candidate = point.distance_squared_to(sample.point)
+        if candidate < distance:
+            nearest = sample
+            distance = candidate
+    if nearest.empty():
+        return {}
+    var slot = nearest.slot
+    var index = nearest.index
+    var already_equipped = selection[slot] == index
+    var text = ["Надеть: ", "Установить: ", "Вставить чип: "][slot] + nearest.name
+    var blocked = false
+    if already_equipped:
+        text = ("Снять: " if slot == Slot.WEAPON else "Уже выбран: ") + nearest.name
+        blocked = slot != Slot.WEAPON
+    elif slot == Slot.CHIP and player.time_stop_left + player.recovery_left > 0.0:
+        text = "Имплант занят"
+        blocked = true
+    return {"text": text, "detail": nearest.detail, "blocked": blocked, "slot": slot, "index": index}
+
+func equip_sample():
+    var offer = interaction()
+    if offer.empty() or offer.blocked or not player.combat_enabled or player.attack_time >= 0.0:
+        return
+    var slot = offer.slot
+    selection[slot] = -1 if selection[slot] == offer.index else offer.index
+    match slot:
+        Slot.SUIT:
+            fit_suit()
+            fit_weapon()
+        Slot.WEAPON:
+            fit_weapon()
+        Slot.CHIP:
+            player.apply_implant_profile(EQUIPMENT.CHIPS[selection[Slot.CHIP]].profile)
+    update_attack()
+    for sample in samples:
+        if sample.slot == slot:
+            mark_sample(sample)
+    emit_signal("loadout_changed")
+
+func fit_suit():
+    var index = selection[Slot.SUIT]
+    var frame = EQUIPMENT.SUITS[index]
+    var suit = EQUIPMENT.EXOSUIT.instance()
+    player.mount_exosuit(suit, frame.strength, frame.speed)
+    kit.decorate_suit(suit, index)
+
+func fit_weapon():
+    var index = selection[Slot.WEAPON]
+    var suit = player.get_node("BasicExosuit")
+    for elbow in [suit.left_elbow_joint, suit.right_elbow_joint]:
+        var previous = elbow.get_node_or_null("RangeWeapon")
+        if previous:
+            previous.queue_free()
+            elbow.remove_child(previous)
+        if index >= 0:
+            kit.add_weapon(elbow, index, Vector3(0, -0.22, -0.12), 0.84)
+
+func update_attack():
+    var index = selection[Slot.WEAPON]
+    var frame = EQUIPMENT.SUITS[selection[Slot.SUIT]]
+    player.attack_damage = base_damage + frame.damage
+    player.attack_reach = base_reach
+    player.attack_speed = base_tempo
+    if index >= 0:
+        var weapon = EQUIPMENT.WEAPONS[index]
+        player.attack_damage += weapon.damage
+        player.attack_reach = weapon.reach
+        player.attack_speed *= weapon.tempo
+
+func loadout():
+    var weapon = selection[Slot.WEAPON]
+    return [
+        EQUIPMENT.SUITS[selection[Slot.SUIT]].name,
+        EQUIPMENT.WEAPONS[weapon].name if weapon >= 0 else "Без оружия",
+        EQUIPMENT.CHIPS[selection[Slot.CHIP]].profile.name
+    ]

@@ -141,17 +141,20 @@ func run():
         return
     var enemies = get_nodes_in_group("fighters")
     enemies.erase(player)
-    if enemies.size() != 4:
-        printerr("Ожидалось четыре врага, найдено ", enemies.size())
+    if enemies.size() != 8:
+        printerr("Ожидалось восемь врагов, найдено ", enemies.size())
         quit(1)
         return
     var ordinary = enemies[0]
-    var runner = enemies[1]
-    var ambusher = runner
-    var guard = enemies[2]
-    var armored = enemies[3]
+    var ambusher = enemies[1]
+    var runner = enemies[2]
+    var guard = enemies[5]
+    var armored = enemies[7]
     check(runner.dash_speed > 0.0 and guard.breach_guard
-            and armored.has_node("BasicExosuit"), "Четыре врага, включая бойцов с имплантом и костюмом")
+            and armored.has_node("BasicExosuit"), "Восемь врагов, включая бойцов с имплантом и костюмом")
+    # Остальные враги остаются на стартовых местах для проверки маршрута и подбора.
+    for enemy in [runner, enemies[3], enemies[4], enemies[6]]:
+        enemy.set_physics_process(false)
     var outfits = {}
     var proportions = {}
     for enemy in [ordinary, runner, guard, armored]:
@@ -227,14 +230,14 @@ func run():
                     quit(1)
                     return
             else:
-                if level == 0 and side > 0:
-                    yield(walk("x", 2.30), "completed")
+                if level == 0 and side < 0:
+                    yield(walk("x", -2.30), "completed")
                     yield(wait_frames(45), "completed")
                     check(door.open and not door.cover.visible and not ambusher.can_engage()
                             and ambusher.translation == closed_room_start and ambusher.attack_time < 0,
                             "Открытая дверь не активирует врага, пока пилот в подъезде")
                     health_before = player.health
-                    yield(walk("x", 5), "completed")
+                    yield(walk("x", -5), "completed")
                     yield(wait_frames(125), "completed")
                     check(ambusher.can_engage() and ambusher.translation.distance_to(closed_room_start) > 0.4
                             and player.health < health_before,
@@ -291,7 +294,7 @@ func run():
                     check(player.is_in_group("active_time_stop"), "Новый профиль активируется штатной способностью")
                     yield(walk("z", 0), "completed")
             yield(walk("x", 0), "completed")
-            if level == 0 and side > 0:
+            if level == 0 and side < 0:
                 var room_exit_health = player.health
                 var room_exit_position = ambusher.translation
                 yield(wait_frames(75), "completed")
@@ -364,6 +367,6 @@ func run():
     player = house.get_node("Player")
     check(house.hud.mode == "briefing" and not house.breach_door.open and not house.breach_complete and house.exosuit_pickup != null
             and player.health == player.max_health and not player.has_node("BasicExosuit")
-            and get_nodes_in_group("fighters").size() == 5, "Повтор восстанавливает дверь, врагов, игрока и предметы")
+            and get_nodes_in_group("fighters").size() == 9, "Повтор восстанавливает дверь, врагов, игрока и предметы")
     print("TENEMENT_FAILURES=", failures)
     quit(1 if failures else 0)

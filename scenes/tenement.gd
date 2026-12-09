@@ -18,6 +18,9 @@ const DOOR_SIZE = Vector3(0.12, 2.24, 1.66)
 const STRIKER = 1
 const QUICK_CHIP = 0
 const PEDESTAL = Color("293843")
+const LANDING_COMBAT = Rect2(-3.15, -1.50, 6.30, 9.40)
+const LEFT_APARTMENT_COMBAT = Rect2(-10.85, -7.85, 7.40, 15.70)
+const RIGHT_APARTMENT_COMBAT = Rect2(3.45, -7.85, 7.40, 15.70)
 var floor_index = 0
 var materials = {}
 var geo = GEOMETRY.new()
@@ -132,6 +135,9 @@ func build_floor(index):
         block(rooms, Vector3(0,-0.2,-4.75), Vector3(6,0.4,6.5), FLOORS[index])
         var lookout = add_resident(rooms, HUMAN_ENEMY, LOOK.LOOKOUT, Vector3(1.65, 0.02, 1.55), 27.0, 3.0)
         lookout.face_point(player.global_transform.origin)
+    else:
+        var lookout_x = -0.75 if index == 1 else 0.75
+        add_resident(rooms, HUMAN_ENEMY, LOOK.SPARRING, Vector3(lookout_x, 0.02, 6.2), 24.0, 3.0)
     add_prop(rooms, Vector3(-1.85, 0.32, 3.15), "канистру", Vector3(0.50, 0.64, 0.34), Color("4c9a9c"), 1.0)
     if index > 0:
         add_prop(rooms, Vector3(1.85, 0.42, 3.15), "контейнер", Vector3(0.80, 0.84, 0.65), Color("ad663d"), 3.0)
@@ -166,17 +172,21 @@ func build_floor(index):
 
 func furnish_apartment(interior, number):
     match number:
+        1:
+            add_resident(interior, HUMAN_ENEMY, LOOK.SPARRING, Vector3(-7.3, 0.02, -2.8), 25.0, 3.0)
         2:
             var enemy = add_resident(interior, IMPLANT_ENEMY, LOOK.RUNNER, Vector3(8.7, 0.02, -1.3), 34.0, 4.0)
             enemy.dash_speed = 7.0
             enemy.dash_duration = 0.22
             enemy.dash_interval = 3.0
             enemy.dash_recovery = 0.7
+            add_resident(interior, HUMAN_ENEMY, LOOK.LOOKOUT, Vector3(6.7, 0.02, 2.1), 24.0, 3.0)
         4:
             var guard = add_resident(interior, HUMAN_ENEMY, LOOK.GUARD, Vector3(4.65, 0.02, 0), 30.0, 3.0)
             guard.breach_guard = true
             guard.collision_layer |= THROWABLE.BREACH_TARGET_LAYER
             guard.connect("defeated", self, "complete_breach")
+            add_resident(interior, HUMAN_ENEMY, LOOK.SPARRING, Vector3(8.7, 0.02, -2.8), 29.0, 4.0)
         5:
             var enemy = add_resident(interior, SUIT_ENEMY, LOOK.MECHANIC, Vector3(-7.3, 0.02, 2.5), 43.0, 6.0)
             install_weapon(enemy)
@@ -206,6 +216,12 @@ func add_resident(interior, scene, appearance, pos, health, damage):
     enemy.max_health = health
     enemy.attack_damage = damage
     enemy.attack_reach = 2.1
+    enemy.walk_speed = 2.45
+    enemy.combat_area = LANDING_COMBAT
+    if pos.x < -3.0:
+        enemy.combat_area = LEFT_APARTMENT_COMBAT
+    elif pos.x > 3.0:
+        enemy.combat_area = RIGHT_APARTMENT_COMBAT
     if enemy.has_node("BasicExosuit"):
         enemy.strength = 4.0
     enemy.translation = pos

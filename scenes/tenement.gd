@@ -18,6 +18,9 @@ const DOOR_SIZE = Vector3(0.12, 2.24, 1.66)
 const STRIKER = 1
 const QUICK_CHIP = 0
 const PEDESTAL = Color("293843")
+const LANDING_COMBAT = Rect2(-3.15, -1.50, 6.30, 9.40)
+const LEFT_APARTMENT_COMBAT = Rect2(-10.85, -7.85, 7.40, 15.70)
+const RIGHT_APARTMENT_COMBAT = Rect2(3.45, -7.85, 7.40, 15.70)
 var floor_index = 0
 var materials = {}
 var geo = GEOMETRY.new()
@@ -206,6 +209,12 @@ func add_resident(interior, scene, appearance, pos, health, damage):
     enemy.max_health = health
     enemy.attack_damage = damage
     enemy.attack_reach = 2.1
+    enemy.walk_speed = 2.45
+    enemy.combat_area = LANDING_COMBAT
+    if pos.x < -3.0:
+        enemy.combat_area = LEFT_APARTMENT_COMBAT
+    elif pos.x > 3.0:
+        enemy.combat_area = RIGHT_APARTMENT_COMBAT
     if enemy.has_node("BasicExosuit"):
         enemy.strength = 4.0
     enemy.translation = pos

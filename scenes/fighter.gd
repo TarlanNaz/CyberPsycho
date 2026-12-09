@@ -84,9 +84,12 @@ func combat_tick(delta):
 func facing_forward():
     return global_transform.basis.xform(Vector3.FORWARD.rotated(Vector3.UP, $Pilot.facing_yaw)).normalized()
 
+func attack_targets():
+    return get_tree().get_nodes_in_group("fighters")
+
 func strike():
     var origin = global_transform.origin + Vector3.UP * 1.45
-    for other in get_tree().get_nodes_in_group("fighters"):
+    for other in attack_targets():
         if other == self or not other.combat_enabled:
             continue
         var offset = other.global_transform.origin - global_transform.origin

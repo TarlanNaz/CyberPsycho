@@ -98,6 +98,7 @@ func block(parent, pos, size, color, solid = true, body = null):
         mesh.name = "MeshInstance"
         body.add_child(mesh)
         var collider = CollisionShape.new()
+        collider.name = "CollisionShape"
         collider.shape = BoxShape.new()
         collider.shape.extents = size * 0.5
         body.add_child(collider)
@@ -136,7 +137,12 @@ func build_floor(index):
     for side in [-1, 1]:
         block(rooms, Vector3(side*11,0.75,0), Vector3(0.3,1.5,16), WALL)
         for z in [-4.75, 4.75]:
-            block(rooms, Vector3(side*3,0.75,z), Vector3(0.25,1.5,6.5), WALL)
+            var wall = block(rooms, Vector3(side*3,0.75,z), Vector3(0.25,1.5,6.5), WALL)
+            if z < 0 and index < FLOORS.size() - 1:
+                # У лестницы коллизия доходит до следующего этажа. Низкая модель сохраняет обзор.
+                var collider = wall.get_node("CollisionShape")
+                collider.translation.y = STOREY / 2 - wall.translation.y
+                collider.shape.extents.y = STOREY / 2
         var number = index * 2 + (1 if side < 0 else 2)
         var interior = Spatial.new()
         rooms.add_child(interior)

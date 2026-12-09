@@ -134,11 +134,14 @@ func run():
     player = room.player
     hud = player.get_node("HUD")
     var slot = room.Slot
-    check(not paused and hud.mode == "play" and room.samples.size() == 9, "Полигон готов, девять образцов доступны")
+    check(not paused and hud.mode == "play" and room.samples.size() == 10, "Полигон готов, десять образцов доступны")
     var layout = room.dummy.translation == Vector3.ZERO
     for i in range(3):
         layout = layout and sample(slot.SUIT, i).point.z < -4.0 \
                 and sample(slot.WEAPON, i).point.x < -6.0 and sample(slot.CHIP, i).point.x > 6.0
+    var pistol_index = room.EQUIPMENT.PISTOL_INDEX
+    layout = layout and sample(slot.WEAPON, pistol_index).point.x < -6.0 \
+            and visible_meshes(room.get_node("Hall/Weapons/PistolSample")) > 0
     check(layout, "Оружие слева, костюмы сзади, чипы справа, манекен в центре")
     yield(screenshot("hall"), "completed")
 
@@ -203,6 +206,28 @@ func run():
         player.tick_implant(profile.duration)
         check(is_equal_approx(player.recovery_left, profile.recovery), "Осталось штатное восстановление")
         player.tick_implant(profile.recovery)
+
+    yield(equip(slot.WEAPON, pistol_index, true), "completed")
+    var suit = player.get_node("BasicExosuit")
+    check(player.pistol and player.pistol.rounds == 7 and hud.pistol_status.is_visible_in_tree()
+            and "7 / 7" in hud.pistol_status.text and not suit.right_elbow_joint.has_node("RangeWeapon"),
+            "На месте наручного модуля выбран пистолет, под сборкой показаны патроны")
+    var damage_before = room.dummy.total_damage
+    yield(strike(5.0, true), "completed")
+    check(player.pistol and player.pistol.rounds == 6 and room.dummy.total_damage == damage_before + 30.0
+            and "30" in hud.range_damage.text, "Выстрел касанием наносит 30 урона вне дистанции кулаков")
+    for _i in range(6):
+        yield(strike(5.0, true), "completed")
+    var dropped = player.discarded_pistol
+    check(not player.pistol and is_instance_valid(dropped) and room.selection[slot.WEAPON] == -1
+            and not hud.pistol_status.visible and room.dummy.total_damage == damage_before + 210.0,
+            "Седьмая пуля попадает, герой бросает пистолет, выбор оружия сбрасывается")
+    yield(equip(slot.WEAPON, pistol_index), "completed")
+    check(player.pistol and player.pistol.rounds == 7 and not is_instance_valid(dropped),
+            "У образца можно взять новый пистолет с семью патронами")
+    yield(equip(slot.WEAPON, pistol_index), "completed")
+    check(not player.pistol and room.selection[slot.WEAPON] == -1 and not hud.pistol_status.visible,
+            "Пистолет можно вернуть на стол до окончания патронов")
 
     key(KEY_ESCAPE)
     yield(frames(), "completed")

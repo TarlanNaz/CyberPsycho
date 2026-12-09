@@ -2,6 +2,7 @@ extends "res://scenes/fighter.gd"
 
 signal dashed
 signal pistol_ammo_changed(rounds)
+signal pistol_discarded
 
 const WALK_SPEED = 4.0
 const EXOSUIT_WALK_SPEED = 3.5
@@ -36,6 +37,7 @@ var recoil_duration = CAR_RECOIL_DURATION
 var exosuit_strength_bonus = 0.0
 var exosuit_walk_speed = EXOSUIT_WALK_SPEED
 var pistol = null
+var discarded_pistol = null
 var shot_direction = Vector3.ZERO
 
 var time_stop_duration = IMPLANT_PROFILES.OPTIONS[0].duration
@@ -68,11 +70,27 @@ func _ready():
     ._ready()
     Input.set_mouse_mode(Input.MOUSE_MODE_VISIBLE)
     if starts_with_pistol:
-        pistol = PARKING_PISTOL.new()
-        pistol.translation.y = -0.30
-        pistol.rotation.x = -PI * 0.5
-        $Pilot.right_elbow_joint.add_child(pistol)
-        animate_combat()
+        equip_pistol()
+
+func equip_pistol():
+    if pistol:
+        return
+    if is_instance_valid(discarded_pistol):
+        discarded_pistol.queue_free()
+    pistol = PARKING_PISTOL.new()
+    pistol.translation.y = -0.30
+    pistol.rotation.x = -PI * 0.5
+    $Pilot.right_elbow_joint.add_child(pistol)
+    animate_combat()
+    emit_signal("pistol_ammo_changed", pistol.rounds)
+
+func unequip_pistol():
+    if not pistol:
+        return
+    pistol.queue_free()
+    pistol = null
+    shot_direction = Vector3.ZERO
+    emit_signal("pistol_ammo_changed", 0)
 
 func equip_exosuit():
     if has_node("BasicExosuit") or not combat_enabled:
@@ -227,8 +245,9 @@ func can_fire_pistol():
 func update_pistol(delta):
     pistol.advance(delta)
     if pistol.rounds == 0 and pistol.flash_time == 0.0:
-        pistol.discard(self)
+        discarded_pistol = pistol.discard(self)
         pistol = null
+        emit_signal("pistol_discarded")
         return
     if shot_direction == Vector3.ZERO:
         return
@@ -244,7 +263,10 @@ func update_pistol(delta):
 func animate_combat():
     .animate_combat()
     if pistol and combat_enabled and hit_time <= 0.0 and stun_time <= 0.0 and block_time <= 0.0:
-        $Pilot.pistol_pose(pistol.flash_time / PARKING_PISTOL.FLASH_DURATION)
+        var recoil = pistol.flash_time / PARKING_PISTOL.FLASH_DURATION
+        $Pilot.pistol_pose(recoil)
+        if has_node("BasicExosuit"):
+            $BasicExosuit.pistol_pose(recoil)
 
 func receive_car_hit(car, attacker, amount, direction):
     var before = health

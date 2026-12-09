@@ -46,3 +46,4 @@ func discard(player):
     transform = Transform(Basis.IDENTITY.scaled(pose.basis.get_scale()), Vector3.ZERO)
     body.linear_velocity = player.facing_forward().cross(Vector3.UP) * 3.2 + Vector3.UP * 1.5
     body.angular_velocity = Vector3(4.0, 2.0, -5.0)
+    return body

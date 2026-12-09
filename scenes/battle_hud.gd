@@ -368,9 +368,7 @@ func resume_world():
     reset_input()
     get_tree().paused = false
     implant_button.visible = player.has_implant
-    pistol_status.visible = player.starts_with_pistol
-    if player.starts_with_pistol:
-        update_pistol_status(player.pistol.rounds if player.pistol else 0)
+    update_pistol_status(player.pistol.rounds if player.pistol else 0)
     pause_button.show()
     $PlayerVitals.show()
     $BossVitals.visible = is_instance_valid(opponent)
@@ -608,6 +606,7 @@ func on_player_hit(blocked):
         advance_lesson()
 
 func update_pistol_status(rounds):
+    pistol_status.visible = player.starts_with_pistol or rounds > 0
     pistol_status.text = "ПАТРОНЫ  %d / %d" % [rounds, player.PARKING_PISTOL.CAPACITY] if rounds > 0 else "КУЛАКИ"
 
 func update_player_health(current, maximum):
@@ -662,6 +661,9 @@ func build_range_display():
     player_label.hide()
     implant_button.margin_top = 82
     implant_button.margin_bottom = 134
+    pistol_status.margin_left = -241
+    pistol_status.margin_right = -62
+    pistol_status.margin_top = 94
     range_loadout_panel = PanelContainer.new()
     range_loadout_panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
     range_loadout_panel.add_stylebox_override("panel", MENU.box(Color("15232b"), Color("566e77")))

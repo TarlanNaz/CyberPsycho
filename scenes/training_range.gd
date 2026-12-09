@@ -39,6 +39,7 @@ func _ready():
     base_tempo = player.attack_speed
     fit_suit()
     update_attack()
+    player.connect("pistol_discarded", self, "on_pistol_discarded")
 
 func _physics_process(_delta):
     if action_requested:
@@ -90,20 +91,29 @@ func build_tables():
         geo.box(table, Vector3(-side * 1.255, 0.99, 0), Vector3(0.055, 0.08, 7.35), color, false)
         geo.box(table, Vector3(0, 1.18, -3.67), Vector3(2.52, 0.23, 0.16), GRAPHITE)
         geo.sign(table, Vector3(0, 1.6, -3.75), caption, color, 0.029)
-        for index in range(3):
-            var z = (index - 1) * 2.23
+        var slot = Slot.WEAPON if side == -1 else Slot.CHIP
+        var items = EQUIPMENT.WEAPONS if slot == Slot.WEAPON else EQUIPMENT.CHIPS
+        var spacing = 1.75 if slot == Slot.WEAPON else 2.23
+        for index in range(items.size()):
+            var z = (index - (items.size() - 1) * 0.5) * spacing
             var point = Vector3(0, 1.12, z)
-            var slot = Slot.WEAPON if side == -1 else Slot.CHIP
-            var item = EQUIPMENT.WEAPONS[index] if slot == Slot.WEAPON else EQUIPMENT.CHIPS[index]
+            var item = items[index]
             var caption_item = item.name if slot == Slot.WEAPON else item.profile.name
-            geo.box(table, point, Vector3(1.93, 0.08, 1.75), GRAPHITE)
+            geo.box(table, point, Vector3(1.93, 0.08, 1.60), GRAPHITE)
             var marker = geo.box(table, point + Vector3(-side * 0.93, 0.049, 0),
                     Vector3(0.055, 0.019, 1.54), STEEL, false)
-            if slot == Slot.WEAPON:
-                kit.add_weapon(table, index, point + Vector3(0, 0.32, -0.28), 1.75, -PI * 0.5)
-            else:
+            if slot == Slot.CHIP:
                 kit.add_chip(table, index, point + Vector3(0, 0.035, -0.14))
-            geo.sign(table, point + Vector3(0, 0.19, 0.65), caption_item, item.color, 0.024)
+            elif index == EQUIPMENT.PISTOL_INDEX:
+                var model = EQUIPMENT.PISTOL.new()
+                model.name = "PistolSample"
+                model.translation = point + Vector3(0, 0.16, -0.25)
+                model.scale = Vector3.ONE * 2.15
+                model.rotation = Vector3(0, -PI * 0.5, PI * 0.5)
+                table.add_child(model)
+            else:
+                kit.add_weapon(table, index, point + Vector3(0, 0.32, -0.28), 1.75, -PI * 0.5)
+            geo.sign(table, point + Vector3(0, 0.19, 0.60), caption_item, item.color, 0.024)
             add_sample(slot, index, caption_item, item, Vector3(side * 6.5, 0, z), marker)
 
 func build_suit_bay():
@@ -173,11 +183,15 @@ func interaction():
     var already_equipped = selection[slot] == index
     var text = ["Надеть: ", "Установить: ", "Вставить чип: "][slot] + nearest.name
     var blocked = false
-    if already_equipped:
+    if slot == Slot.WEAPON and index == EQUIPMENT.PISTOL_INDEX:
+        text = ("Вернуть: " if already_equipped else "Взять: ") + nearest.name
+    elif already_equipped:
         text = ("Снять: " if slot == Slot.WEAPON else "Уже выбран: ") + nearest.name
         blocked = slot != Slot.WEAPON
     elif slot == Slot.CHIP and player.time_stop_left + player.recovery_left > 0.0:
         text = "Имплант занят"
+        blocked = true
+    if slot == Slot.WEAPON and player.pistol and player.pistol.rounds == 0:
         blocked = true
     return {"text": text, "detail": nearest.detail, "blocked": blocked, "slot": slot, "index": index}
 
@@ -192,9 +206,20 @@ func equip_sample():
             fit_suit()
             fit_weapon()
         Slot.WEAPON:
+            if selection[slot] == EQUIPMENT.PISTOL_INDEX:
+                player.equip_pistol()
+            else:
+                player.unequip_pistol()
             fit_weapon()
         Slot.CHIP:
             player.apply_implant_profile(EQUIPMENT.CHIPS[selection[Slot.CHIP]].profile)
+    refresh_loadout(slot)
+
+func on_pistol_discarded():
+    selection[Slot.WEAPON] = -1
+    refresh_loadout(Slot.WEAPON)
+
+func refresh_loadout(slot):
     update_attack()
     for sample in samples:
         if sample.slot == slot:
@@ -216,7 +241,7 @@ func fit_weapon():
         if previous:
             previous.queue_free()
             elbow.remove_child(previous)
-        if index >= 0:
+        if index >= 0 and index != EQUIPMENT.PISTOL_INDEX:
             kit.add_weapon(elbow, index, Vector3(0, -0.22, -0.12), 0.84)
 
 func update_attack():
@@ -225,7 +250,7 @@ func update_attack():
     player.attack_damage = base_damage + frame.damage
     player.attack_reach = base_reach
     player.attack_speed = base_tempo
-    if index >= 0:
+    if index >= 0 and index != EQUIPMENT.PISTOL_INDEX:
         var weapon = EQUIPMENT.WEAPONS[index]
         player.attack_damage += weapon.damage
         player.attack_reach = weapon.reach

@@ -189,12 +189,15 @@ func furnish_workshop(interior):
     suit.rotation_degrees.y = 120.0
     suit.scale = player.get_node("Pilot").scale
     exosuit_pickup.add_child(suit)
+    geo.collider(exosuit_pickup, Vector3.UP * 1.10, Vector3(0.95, 2.20, 0.75))
 
     weapon_pickup = add_pickup(interior, Vector3(5.15, 0.12, -4.1), Vector3(0.88, 0.12, 1.38))
     equipment.add_weapon(weapon_pickup, STRIKER, Vector3(0, 0.18, -0.13), 1.4, -PI * 0.5)
+    geo.collider(weapon_pickup, Vector3(0, 0.18, 0.02), Vector3(0.50, 0.36, 0.94))
 
     implant_pickup = add_pickup(interior, Vector3(8.85, 0.12, -4.1), Vector3(1.18, 0.12, 0.96))
     equipment.add_chip(implant_pickup, QUICK_CHIP, Vector3.UP * 0.04)
+    geo.collider(implant_pickup, Vector3(0, 0.09, 0), Vector3(0.98, 0.18, 0.73))
 
 func add_resident(interior, scene, appearance, pos, health, damage):
     var enemy = scene.instance()
@@ -212,8 +215,8 @@ func add_resident(interior, scene, appearance, pos, health, damage):
     return enemy
 
 func add_pickup(interior, pos, pedestal_size):
-    block(interior, pos - Vector3.UP * pedestal_size.y * 0.5, pedestal_size, PEDESTAL)
-    var pickup = Spatial.new()
+    block(interior, pos - Vector3.UP * pedestal_size.y * 0.5, pedestal_size, PEDESTAL, false)
+    var pickup = StaticBody.new()
     pickup.translation = pos
     interior.add_child(pickup)
     return pickup

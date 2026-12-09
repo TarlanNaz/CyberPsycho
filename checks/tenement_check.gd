@@ -223,6 +223,15 @@ func run():
                         printerr("У экзокостюма не появилась кнопка")
                         quit(1)
                         return
+                    for pickup in [house.exosuit_pickup, house.weapon_pickup, house.implant_pickup]:
+                        var point = pickup.global_transform.origin
+                        var space = house.get_world().direct_space_state
+                        var pedestal_hit = space.intersect_ray(point + Vector3(-0.9, -0.06, 0),
+                                point + Vector3(0.9, -0.06, 0))
+                        var item_hit = space.intersect_ray(point + Vector3.UP * 2.5,
+                                point - Vector3.UP * 0.2)
+                        check(pedestal_hit.empty() and item_hit.get("collider") == pickup,
+                                "Столкновение есть только у предмета над подставкой")
                     yield(screenshot("workshop"), "completed")
                     var rack_suit = house.exosuit_pickup.get_node("BasicExosuit")
                     var rack_model = rack_suit.filename

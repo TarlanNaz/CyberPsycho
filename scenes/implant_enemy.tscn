@@ -20,6 +20,7 @@ material = SubResource( 2 )
 size = Vector3( 0.28, 0.06, 0.045 )
 
 [node name="ImplantEnemy" instance=ExtResource( 1 )]
+appearance = 2
 dash_speed = 10.5
 dash_duration = 0.30
 dash_interval = 2.8

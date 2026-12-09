@@ -125,6 +125,24 @@ func run():
     var enemies = get_nodes_in_group("fighters")
     enemies.erase(player)
     check(enemies.size() == 4 and enemies[1].dash_speed > 0.0 and enemies[3].has_node("BasicExosuit"), "Четыре врага, включая бойцов с имплантом и костюмом")
+    var outfits = {}
+    var proportions = {}
+    for enemy in enemies:
+        var rig = enemy.get_node("Pilot").rig
+        var body = rig.get_node("BodyMesh").mesh
+        var arrays = body.surface_get_arrays(0)
+        var vertices = arrays[Mesh.ARRAY_VERTEX]
+        var colors = arrays[Mesh.ARRAY_COLOR]
+        for i in range(vertices.size()):
+            if vertices[i].y < 1.4:
+                outfits[colors[i]] = true
+                break
+        proportions[rig.scale] = true
+    check(outfits.size() == 4 and proportions.size() == 4, "У четырёх врагов разная одежда и пропорции")
+    var player_body = player.get_node("Pilot").rig.get_node("BodyMesh").mesh
+    var original = preload("res://scenes/human.tscn").instance()
+    check(player_body == original.get_node("Pilot/BodyMesh").mesh, "Покраска врагов сохраняет исходную модель игрока")
+    original.free()
     check(house.props.size() == 5, "На трёх этажах есть пять метательных предметов")
     var light = house.props[0]
     var ordinary = enemies[0]

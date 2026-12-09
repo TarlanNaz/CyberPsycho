@@ -1,5 +1,8 @@
 extends "res://scenes/fighter.gd"
 
+const APPEARANCE = preload("res://scenes/enemy_appearance.gd")
+
+export(APPEARANCE.Profile) var appearance = APPEARANCE.Profile.FRAME
 export(NodePath) var target_path
 export(float) var walk_speed = 3.4
 export(float) var stopping_distance = 1.6
@@ -28,6 +31,7 @@ var dash_direction = Vector3.ZERO
 
 func _ready():
     combat_random.randomize()
+    APPEARANCE.new().apply(self, appearance)
 
 func receive_hit(attacker, amount, allow_block = true):
     var incoming_counter = attacker.attack_kind == 3

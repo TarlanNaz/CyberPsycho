@@ -5,6 +5,7 @@
 
 [node name="ParkingBoss" instance=ExtResource( 1 )]
 script = ExtResource( 2 )
+appearance = 7
 max_health = 300.0
 is_boss = true
 counter_chance = 1.0

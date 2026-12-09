@@ -34,12 +34,12 @@ func tap_button(button):
         Input.parse_input_event(event)
 
 func interaction_position():
-    var center = house.hud.house_action_button.get_global_rect().get_center()
+    var center = house.hud.interaction_button.get_global_rect().get_center()
     return get_root().get_final_transform().xform(center)
 
 func press_interaction(touch = false):
     if touch:
-        tap_button(house.hud.house_action_button)
+        tap_button(house.hud.interaction_button)
         return
     for pressed in [true, false]:
         var event = InputEventKey.new()
@@ -184,14 +184,22 @@ func run():
                     check(player.health == player.max_health, "Путь через первый этаж проходит без урона")
                 if level == 2 and side > 0:
                     yield(walk("z", -1.05), "completed")
-                    if not house.hud.house_action_button.visible:
+                    if not house.hud.interaction_button.visible:
                         printerr("У экзокостюма не появилась кнопка")
                         quit(1)
                         return
+                    var rack_suit = house.exosuit_pickup
+                    var rack_model = rack_suit.filename
+                    var rack_frame = rack_suit.frame
+                    var rack_color = rack_suit.rig.get_node("FrameMesh").material_override.albedo_color
                     press_interaction()
                     yield(wait_frames(5), "completed")
-                    check(player.has_node("BasicExosuit") and player.strength == 3.0 and not house.hud.house_action_button.visible,
+                    check(player.has_node("BasicExosuit") and player.strength == 3.0 and not house.hud.interaction_button.visible,
                             "Костюм надевается ровно один раз штатной кнопкой")
+                    var armor = player.get_node("BasicExosuit")
+                    check(armor.filename == rack_model and armor.frame == rack_frame and armor.frame == armor.Frame.STANDARD
+                            and armor.rig.get_node("FrameMesh").material_override.albedo_color == rack_color,
+                            "Базовая рама и её окраска совпадают на стойке и на игроке")
                     check(house.hud.mission_tasks() == ["Выбей дверь квартиры № 4 на втором этаже."], "Цель обновляется после получения костюма")
                     yield(walk("x", 5.15), "completed")
                     yield(walk("z", -3.0), "completed")
@@ -248,7 +256,7 @@ func run():
             player.touch_aim = Vector2.ZERO
             yield(walk("z", 0), "completed")
             yield(walk("x", 1.85), "completed")
-            check(house.hud.house_action_button.text.begins_with("Выбить дверь"), "У двери на втором этаже появился пролом после получения костюма")
+            check(house.hud.interaction_button.text.begins_with("Выбить дверь"), "У двери на втором этаже появился пролом после получения костюма")
             check(guard.health > 0 and not house.breach_door.open, "Охранник жив за закрытой дверью")
             var guard_x = guard.translation.x
             press_interaction(true)

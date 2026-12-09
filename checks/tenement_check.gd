@@ -141,19 +141,20 @@ func run():
         return
     var enemies = get_nodes_in_group("fighters")
     enemies.erase(player)
-    if enemies.size() != 8:
-        printerr("Ожидалось восемь врагов, найдено ", enemies.size())
+    if enemies.size() != 9:
+        printerr("Ожидалось девять врагов, найдено ", enemies.size())
         quit(1)
         return
     var ordinary = enemies[0]
     var ambusher = enemies[1]
     var runner = enemies[2]
     var guard = enemies[5]
-    var armored = enemies[7]
+    var backup = enemies[6]
+    var armored = enemies[8]
     check(runner.dash_speed > 0.0 and guard.breach_guard
-            and armored.has_node("BasicExosuit"), "Восемь врагов, включая бойцов с имплантом и костюмом")
+            and armored.has_node("BasicExosuit"), "Девять врагов, включая бойцов с имплантом и костюмом")
     # Остальные враги остаются на стартовых местах для проверки маршрута и подбора.
-    for enemy in [runner, enemies[3], enemies[4], enemies[6]]:
+    for enemy in [runner, enemies[3], enemies[4], enemies[7]]:
         enemy.set_physics_process(false)
     var outfits = {}
     var proportions = {}
@@ -344,6 +345,7 @@ func run():
             check(house.hud.interaction_button.text.begins_with("Выбить дверь"), "У двери на втором этаже появился пролом после получения костюма")
             check(guard.health > 0 and not house.breach_door.open, "Охранник жив за закрытой дверью")
             var guard_x = guard.translation.x
+            var backup_start = backup.translation
             press_interaction(true)
             yield(wait_frames(8), "completed")
             check(house.breach_door.open and house.breach_door.interior.is_visible_in_tree()
@@ -354,7 +356,13 @@ func run():
             check(guard.health == 0.0 and not guard.combat_enabled and guard.translation.x - guard_x > 2.0
                     and guard.landed and house.breach_complete, "Летящая дверь убивает охранника, отбрасывает его и обновляет цель")
             check(house.doors[2].locked and not house.doors[2].open, "Левая дверь второго этажа остаётся закрытой")
+            check(backup.translation == backup_start and backup.attack_time < 0 and not backup.can_engage(),
+                    "Пролом сам по себе не активирует второго врага")
+            health_before = player.health
             yield(walk("x", 6.2), "completed")
+            yield(wait_frames(110), "completed")
+            check(backup.can_engage() and backup.health == backup.max_health and player.health < health_before,
+                    "Второй враг за выбитой дверью атакует после входа")
             yield(walk("x", 0), "completed")
     check(house.floor_index == 0 and house.hud.mode == "play" and player.has_node("BasicExosuit"), "Можно пройти в квартиру и вернуться на первый этаж")
     player.receive_hit(armored, 500.0, false)
@@ -367,6 +375,6 @@ func run():
     player = house.get_node("Player")
     check(house.hud.mode == "briefing" and not house.breach_door.open and not house.breach_complete and house.exosuit_pickup != null
             and player.health == player.max_health and not player.has_node("BasicExosuit")
-            and get_nodes_in_group("fighters").size() == 9, "Повтор восстанавливает дверь, врагов, игрока и предметы")
+            and get_nodes_in_group("fighters").size() == 10, "Повтор восстанавливает дверь, врагов, игрока и предметы")
     print("TENEMENT_FAILURES=", failures)
     quit(1 if failures else 0)

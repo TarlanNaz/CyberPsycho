@@ -186,6 +186,7 @@ func furnish_apartment(interior, number):
             guard.breach_guard = true
             guard.collision_layer |= THROWABLE.BREACH_TARGET_LAYER
             guard.connect("defeated", self, "complete_breach")
+            add_resident(interior, HUMAN_ENEMY, LOOK.SPARRING, Vector3(8.7, 0.02, -2.8), 29.0, 4.0)
         5:
             var enemy = add_resident(interior, SUIT_ENEMY, LOOK.MECHANIC, Vector3(-7.3, 0.02, 2.5), 43.0, 6.0)
             install_weapon(enemy)

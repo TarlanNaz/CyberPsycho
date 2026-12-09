@@ -24,6 +24,8 @@ dash_speed = 10.5
 dash_duration = 0.30
 dash_interval = 2.8
 dash_recovery = 0.45
+time_stop_duration = 4.0
+neural_recovery = 14.0
 
 [node name="NeuralImplant" type="MeshInstance" parent="Pilot" index="1"]
 translation = Vector3( 0, 1.63, 0.14 )

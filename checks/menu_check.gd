@@ -163,8 +163,8 @@ func run():
         tap("Начать")
         yield(self, "idle_frame")
         check(not paused and hud.mode == "play" and hud.step == -1, "Прямой вход запускает парковку без уроков")
-        check(hud.player.time_stop_duration == 3.0 and hud.player.neural_recovery == 12.0,
-                "На сюжетной парковке действует стандартный профиль")
+        check(not hud.player.has_implant and not hud.implant_button.visible and hud.player.pistol.rounds == 7,
+                "Подтверждённый профиль остаётся в тренировке, на парковке выдано семь патронов")
         hud.return_to_menu()
         yield(self, "idle_frame")
         yield(self, "idle_frame")

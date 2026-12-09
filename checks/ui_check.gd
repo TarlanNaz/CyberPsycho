@@ -158,10 +158,21 @@ func run():
     partner.receive_hit(player, 10000)
     yield(create_timer(2.2), "timeout")
     check(hud.mode == "result" and hud.content.get_child(1).text == "Босс побеждён", "Победа над боссом сохраняет сюжетный итог")
+    var received_note = false
+    for child in hud.content.get_children():
+        if child is Label and child.text == hud.HOUSE_NOTE:
+            received_note = true
+    check(received_note, "После победы Лера сообщает, как открыть дверь")
+    press(hud.content, "Продолжить · Жилой дом")
+    yield(frame(), "completed")
+    current_hud("Player/HUD")
+    check(hud.mode == "briefing" and hud.house != null, "Победа ведёт к заданию в жилом доме")
+    press(hud.content, "Начать")
+    hud.pause_battle()
     press(hud.content, "В главное меню")
     yield(frame(), "completed")
     current_hud("PlayerStart/Player/HUD")
-    check(paused and hud.mode == "menu", "Из результата можно вернуться в главное меню")
+    check(paused and hud.mode == "menu", "Из дома можно вернуться в главное меню")
 
     press(hud.content, "Начать")
     press(hud.content, "1  /  Парковка")

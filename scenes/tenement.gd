@@ -300,10 +300,10 @@ func complete_breach(_attacker):
 
 func mission_objective():
     if breach_complete:
-        return "Дверь выбита. Охранник повержен."
+        return "Дверь выбита. Лера: «Вижу тебя. Журнал у меня»."
     if player.has_node("BasicExosuit"):
         return "Выбей дверь квартиры № 4 на втором этаже."
-    return "Найди экзокостюм в квартире № 6 на третьем этаже."
+    return "Возьми раму Леры в мастерской № 6 на третьем этаже."
 
 func build_stairwell(index):
     var rooms = Spatial.new()

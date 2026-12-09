@@ -171,7 +171,7 @@ func furnish_apartment(interior, number):
             var enemy = add_resident(interior, SUIT_ENEMY, LOOK.MECHANIC, Vector3(-7.3, 0.02, 2.5), 43.0, 6.0)
             install_weapon(enemy)
         6:
-            var stand = block(interior, Vector3(7, 0.06, -2.4), Vector3(1.6, 0.12, 1.4), Color("293843"))
+            var stand = block(interior, Vector3(7, 0.06, -2.4), Vector3(1.6, 0.12, 1.4), Color("293843"), false)
             exosuit_pickup = EXOSUIT.instance()
             exosuit_pickup.translation.y = 0.06
             exosuit_pickup.rotation_degrees.y = 120.0
@@ -196,7 +196,7 @@ func add_resident(interior, scene, appearance, pos, health, damage):
     return enemy
 
 func add_pickup(interior, pos, size, color):
-    var stand = block(interior, pos - Vector3.UP * 0.11, Vector3(0.88, 0.12, 0.88), Color("293843"))
+    var stand = block(interior, pos - Vector3.UP * 0.11, Vector3(0.88, 0.12, 0.88), Color("293843"), false)
     return block(stand, Vector3.UP * 0.11, size, color, false)
 
 func add_prop(rooms, pos, caption, size, color, strength):

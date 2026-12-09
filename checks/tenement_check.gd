@@ -223,7 +223,8 @@ func run():
                         printerr("У экзокостюма не появилась кнопка")
                         quit(1)
                         return
-                    var rack_suit = house.exosuit_pickup
+                    yield(screenshot("workshop"), "completed")
+                    var rack_suit = house.exosuit_pickup.get_node("BasicExosuit")
                     var rack_model = rack_suit.filename
                     var rack_frame = rack_suit.frame
                     var rack_color = rack_suit.rig.get_node("FrameMesh").material_override.albedo_color
@@ -242,6 +243,7 @@ func run():
                     yield(wait_frames(5), "completed")
                     check(house.weapon_pickup == null and player.attack_damage == 16.0 and player.attack_reach > 2.5
                             and player.attack_speed < 1.0, "Ударник устанавливается на руку, увеличивает дальность и урон, замедляет удар")
+                    check(armor.right_elbow_joint.has_node("RangeWeapon"), "На руке установлена модель ударника с полигона")
                     yield(walk("z", 0), "completed")
                     yield(walk("x", 8.85), "completed")
                     yield(walk("z", -3.0), "completed")

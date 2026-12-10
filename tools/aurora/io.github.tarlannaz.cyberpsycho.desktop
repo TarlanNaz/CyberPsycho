@@ -1,0 +1,12 @@
+[Desktop Entry]
+Type=Application
+X-Nemo-Application-Type=silica-qt5
+Name=CyberPsycho
+Name[ru]=CyberPsycho
+Icon=io.github.tarlannaz.cyberpsycho
+Exec=/usr/bin/io.github.tarlannaz.cyberpsycho --main-pack /usr/share/io.github.tarlannaz.cyberpsycho/cyberpsycho.pck
+
+[X-Application]
+OrganizationName=io.github.tarlannaz
+ApplicationName=cyberpsycho
+Permissions=Audio;Internet

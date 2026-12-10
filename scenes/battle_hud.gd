@@ -21,6 +21,7 @@ var overlay
 var content
 var time_stop_filter = ColorRect.new()
 var implant_button
+var firearm_status
 var pause_button
 var interaction_button
 var house_objective
@@ -83,6 +84,13 @@ func build_interface():
     implant_button.margin_right = 0
     implant_button.margin_top = 56
     implant_button.margin_bottom = 108
+    firearm_status = UI.label($PlayerVitals, "", 16, UI.GOLD)
+    firearm_status.set_anchors_and_margins_preset(Control.PRESET_TOP_RIGHT)
+    firearm_status.margin_left = -164
+    firearm_status.margin_right = 0
+    firearm_status.margin_top = 57
+    firearm_status.align = Label.ALIGN_RIGHT
+    firearm_status.hide()
     interaction_button = UI.button(self, "", self, "request_interaction", true)
     interaction_button.focus_mode = Control.FOCUS_NONE
     interaction_button.set_anchors_and_margins_preset(Control.PRESET_CENTER_BOTTOM)
@@ -141,6 +149,7 @@ func bind_fighters():
     player.connect("attack_started", self, "on_player_attack")
     player.connect("hit_received", self, "on_player_hit")
     player.connect("dashed", self, "on_player_dash")
+    player.connect("firearm_ammo_changed", self, "update_firearm_status")
     update_player_health(player.health, player.max_health)
     if player.get_parent().is_in_group("training_range"):
         training_range = player.get_parent()
@@ -339,7 +348,7 @@ func show_briefing():
     mode = "briefing"
     freeze_world()
     clear_content("МИССИЯ 02" if house else "МИССИЯ 01", "Жилой дом" if house else "Парковка",
-            "В подъезде есть лестница. Экипировку и метательные предметы ищи в доме." if house else "Ты на парковке без костюма. Между машинами ждёт боец в экзокостюме.")
+            "В подъезде есть лестница. Экипировку и метательные предметы ищи в доме." if house else "У тебя семь патронов. Когда они кончатся, добей босса кулаками.")
     UI.label(content, "ЗАДАЧИ", 14, UI.GOLD)
     for task in mission_tasks():
         UI.label(content, "•  " + task, 19)
@@ -358,7 +367,8 @@ func resume_world():
     overlay.hide()
     reset_input()
     get_tree().paused = false
-    implant_button.show()
+    implant_button.visible = player.has_implant
+    update_firearm_status()
     pause_button.show()
     $PlayerVitals.show()
     $BossVitals.visible = is_instance_valid(opponent)
@@ -441,7 +451,7 @@ func show_help():
         column.add_constant_override("separation", 12)
         panel.add_child(column)
         UI.label(column, device, 13, UI.GOLD)
-        var lines = ["Движение — левый стик", "Направление — потяни справа", "Удар — отпусти правый палец", "Рывок — два отклонения стика"] if device == "ТЕЛЕФОН" else ["Движение — WASD / стрелки", "Направление — курсор мыши", "Удар — левая кнопка мыши", "Рывок — два нажатия направления"]
+        var lines = ["Движение — левый стик", "Направление — потяни справа", "Атака — отпусти правый палец", "Рывок — два отклонения стика"] if device == "ТЕЛЕФОН" else ["Движение — WASD / стрелки", "Направление — курсор мыши", "Атака — левая кнопка мыши", "Рывок — два нажатия направления"]
         for line in lines:
             UI.label(column, line, 16)
     if training_range:
@@ -497,7 +507,7 @@ func _input(event):
         last_device_mobile = mobile
         if step >= 0:
             update_lesson()
-    if mode == "play" and event is InputEventKey and event.pressed and not event.echo \
+    if mode == "play" and player.has_implant and event is InputEventKey and event.pressed and not event.echo \
             and (event.scancode == KEY_Q or event.physical_scancode == KEY_Q):
         player.activate_time_stop()
         get_tree().set_input_as_handled()
@@ -536,7 +546,7 @@ func _process(delta):
         var elapsed = player.time_stop_duration - player.time_stop_left
         time_stop_filter.material.set_shader_param("elapsed", elapsed)
         time_stop_filter.material.set_shader_param("strength", smoothstep(0.0, 0.18, player.time_stop_left))
-    if mode == "play":
+    if mode == "play" and player.has_implant:
         implant_button.set_implant_state(player.time_stop_left, player.recovery_left, player.neural_recovery)
     if mode != "play" or get_tree().paused or step < 0:
         return
@@ -595,6 +605,12 @@ func on_player_hit(blocked):
     if mode == "play" and step == 4 and blocked:
         advance_lesson()
 
+func update_firearm_status():
+    var weapon = player.firearm
+    firearm_status.visible = player.starts_with_pistol or (weapon and weapon.rounds > 0)
+    firearm_status.text = "ПАТРОНЫ  %d / %d" % [weapon.rounds, weapon.profile.capacity] \
+            if weapon and weapon.rounds > 0 else "КУЛАКИ"
+
 func update_player_health(current, maximum):
     $PlayerVitals/Bar.max_value = maximum
     $PlayerVitals/Bar.value = current
@@ -647,6 +663,9 @@ func build_range_display():
     player_label.hide()
     implant_button.margin_top = 82
     implant_button.margin_bottom = 134
+    firearm_status.margin_left = -241
+    firearm_status.margin_right = -62
+    firearm_status.margin_top = 94
     range_loadout_panel = PanelContainer.new()
     range_loadout_panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
     range_loadout_panel.add_stylebox_override("panel", MENU.box(Color("15232b"), Color("566e77")))
@@ -721,6 +740,7 @@ func finish_battle(attacker, victory):
     mode = "finishing"
     lesson_panel.hide()
     implant_button.hide()
+    firearm_status.hide()
     pause_button.hide()
     for fighter in get_tree().get_nodes_in_group("fighters"):
         fighter.disable_combat()

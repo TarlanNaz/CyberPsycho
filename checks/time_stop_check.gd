@@ -4,14 +4,13 @@ func _init():
     call_deferred("run")
 
 func run():
-    var arena = load("res://scenes/arena.tscn").instance()
+    var arena = load("res://scenes/enemy_training.tscn").instance()
     get_root().add_child(arena)
     current_scene = arena
     yield(self, "idle_frame")
     yield(self, "idle_frame")
-    var player = arena.get_node("PlayerStart/Player")
+    var player = arena.get_node("Player")
     var hud = player.get_node("HUD")
-    hud.start_battle()
     yield(self, "physics_frame")
     yield(self, "physics_frame")
     var point_on_right = player.global_transform.origin + Vector3(5, 1.2, 0)
@@ -23,13 +22,13 @@ func run():
     var icon_under_health = icon.rect_global_position.y >= bar.rect_global_position.y + bar.rect_size.y
     var starts_ready = not icon.recovering and not icon.active
     icon.emit_signal("pressed")
-    var boss_origin = hud.boss.global_transform.origin
+    var opponent_origin = hud.opponent.global_transform.origin
     Input.action_press("walk_right")
     var origin = player.global_transform.origin
     for _i in range(25):
         yield(self, "physics_frame")
     Input.action_release("walk_right")
-    var ok = aim_survives_stance and icon_under_health and starts_ready and icon.active and player.time_stop_left > 0 and hud.boss.global_transform.origin == boss_origin and player.global_transform.origin.distance_to(origin) > 0.2
+    var ok = aim_survives_stance and icon_under_health and starts_ready and icon.active and player.time_stop_left > 0 and hud.opponent.global_transform.origin == opponent_origin and player.global_transform.origin.distance_to(origin) > 0.2
     ok = ok and hud.time_stop_filter.visible
     hud.pause_battle()
     var remaining = player.time_stop_left

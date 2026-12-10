@@ -40,6 +40,9 @@ func _ready():
     center.rotation.x = PI * 0.5
     set_process(false)
 
+func receive_firearm_hit(attacker, amount):
+    receive_hit(attacker, amount)
+
 func receive_hit(attacker, amount):
     if amount <= 0.0:
         return false

@@ -1,12 +1,19 @@
 extends "res://scenes/fighter.gd"
 
 signal dashed
+signal firearm_ammo_changed
+signal firearm_discarded
 
 const WALK_SPEED = 4.0
 const EXOSUIT_WALK_SPEED = 3.5
 const GRAVITY = 18.0
 const BASIC_EXOSUIT = preload("res://scenes/basic_exosuit.tscn")
 const IMPLANT_PROFILES = preload("res://scenes/implant_profiles.gd")
+const FIREARM = preload("res://scenes/firearm.gd")
+
+export(bool) var has_implant = true
+export(bool) var starts_with_pistol = false
+
 onready var view_pivot = $ViewPivot
 onready var camera = $ViewPivot/Camera
 onready var touch_controls = $HUD/TouchControls
@@ -29,6 +36,11 @@ const GUARD_KICK_RECOIL_DURATION = 0.35
 var recoil_duration = CAR_RECOIL_DURATION
 var exosuit_strength_bonus = 0.0
 var exosuit_walk_speed = EXOSUIT_WALK_SPEED
+var firearm = null
+var discarded_firearm = null
+var shot_direction = Vector3.ZERO
+var shots_left = 0
+var shot_delay = 0.0
 
 var time_stop_duration = IMPLANT_PROFILES.OPTIONS[0].duration
 var neural_recovery = IMPLANT_PROFILES.OPTIONS[0].recovery
@@ -40,7 +52,7 @@ func apply_implant_profile(profile):
     neural_recovery = profile.recovery
 
 func activate_time_stop():
-    if get_tree().paused or $HUD.mode != "play" or not combat_enabled or stun_time > 0.0:
+    if not has_implant or get_tree().paused or $HUD.mode != "play" or not combat_enabled or stun_time > 0.0:
         return
     if time_stop_left > 0.0 or recovery_left > 0.0:
         return
@@ -59,6 +71,32 @@ func tick_implant(delta):
 func _ready():
     ._ready()
     Input.set_mouse_mode(Input.MOUSE_MODE_VISIBLE)
+    if starts_with_pistol:
+        equip_firearm(FIREARM.Kind.PISTOL)
+
+func equip_firearm(kind):
+    remove_firearm()
+    if is_instance_valid(discarded_firearm):
+        discarded_firearm.queue_free()
+    firearm = FIREARM.new(kind)
+    firearm.translation.y = -0.30
+    firearm.rotation.x = -PI * 0.5
+    $Pilot.right_elbow_joint.add_child(firearm)
+    animate_combat()
+    emit_signal("firearm_ammo_changed")
+
+func unequip_firearm():
+    if not firearm:
+        return
+    remove_firearm()
+    emit_signal("firearm_ammo_changed")
+
+func remove_firearm():
+    if firearm:
+        firearm.hide()
+        firearm.queue_free()
+        firearm = null
+    shots_left = 0
 
 func equip_exosuit():
     if has_node("BasicExosuit") or not combat_enabled:
@@ -118,6 +156,8 @@ func _physics_process(delta):
     combat_tick(delta)
     if not combat_enabled:
         return
+    if firearm:
+        update_firearm(delta)
     if car_recoil_time > 0.0:
         var progress = 1.0 - car_recoil_time / recoil_duration
         vertical_speed -= GRAVITY * delta
@@ -187,12 +227,63 @@ func request_dash(direction):
 func start_attack():
     if dash_time > 0.0 or car_recoil_time > 0.0:
         return false
+    if firearm:
+        if get_tree().paused or shots_left > 0 or attack_cooldown > 0.0 or not can_fire():
+            return false
+        apply_touch_facing()
+        shot_direction = facing_forward()
+        shots_left = firearm.profile.burst
+        shot_delay = 0.0
+        return true
     var started = .start_attack()
-    if started and not mouse_aim and touch_aim.length() > 0.2:
+    if started:
+        apply_touch_facing()
+    return started
+
+func apply_touch_facing():
+    if not mouse_aim and touch_aim.length() > 0.2:
         $Pilot.facing_yaw = atan2(-touch_aim.x, -touch_aim.y)
         if has_node("BasicExosuit"):
             $BasicExosuit.facing_yaw = $Pilot.facing_yaw
-    return started
+
+func can_fire():
+    return firearm.rounds > 0 and combat_enabled and health > 0.0 and stun_time <= 0.0 \
+            and hit_time <= 0.0 and block_time <= 0.24 and dash_time <= 0.0 and car_recoil_time <= 0.0
+
+func update_firearm(delta):
+    firearm.advance(delta)
+    if firearm.rounds == 0 and firearm.flash_time == 0.0:
+        discarded_firearm = firearm.discard(self)
+        firearm = null
+        emit_signal("firearm_discarded")
+        return
+    if shots_left == 0:
+        return
+    if not can_fire():
+        shots_left = 0
+        return
+    shot_delay -= delta
+    if shot_delay > 0.0:
+        return
+    if shots_left == firearm.profile.burst:
+        attack_cooldown = firearm.profile.cooldown
+        counter_time = 0.0
+        block_time = 0.0
+    shots_left -= 1
+    shot_delay = FIREARM.BURST_INTERVAL
+    firearm.fire(self, shot_direction)
+    if firearm.rounds == 0:
+        shots_left = 0
+    emit_signal("firearm_ammo_changed")
+
+func animate_combat():
+    .animate_combat()
+    if firearm and combat_enabled and hit_time <= 0.0 and stun_time <= 0.0 and block_time <= 0.0:
+        var recoil = firearm.flash_time / FIREARM.FLASH_DURATION
+        var support = firearm.kind != FIREARM.Kind.PISTOL
+        $Pilot.firearm_pose(recoil, support)
+        if has_node("BasicExosuit"):
+            $BasicExosuit.firearm_pose(recoil, support)
 
 func receive_car_hit(car, attacker, amount, direction):
     var before = health
@@ -260,6 +351,7 @@ func recoil_safe_distance(direction, distance, car):
 func _notification(what):
     if what == MainLoop.NOTIFICATION_WM_FOCUS_OUT or what == NOTIFICATION_PAUSED:
         dash_time = 0.0
+        shot_direction = Vector3.ZERO
         mouse_aim = false
         touch_aim = Vector2.ZERO
         waiting_for_neutral = true

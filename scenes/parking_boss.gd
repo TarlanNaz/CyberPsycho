@@ -37,15 +37,22 @@ var guard_kick_time = -1.0
 var guarded_throw = false
 
 func receive_hit(attacker, amount, allow_block = true):
+    return apply_parking_hit(attacker, amount, allow_block, allow_block)
+
+func receive_firearm_hit(attacker, _amount):
+    apply_parking_hit(attacker, min(max_health * 0.1, health - 1.0), false, true)
+
+func apply_parking_hit(attacker, amount, allow_block, count_hit):
     var before = health
     var carrying = is_instance_valid(selected_car) and selected_car.holder == self
     var blocked = .receive_hit(attacker, amount, allow_block and throws_enabled and not carrying)
-    if carrying and combat_enabled and health < before and attacker == target and allow_block:
+    var player_hit = count_hit and attacker == target and health < before
+    if carrying and combat_enabled and player_hit:
         hit_time = 0.0
         if not guarded_throw:
             guarded_throw = true
             guard_kick_time = 0.0
-    if allow_block and attacker == target and not blocked and health < before:
+    if player_hit and not blocked:
         full_hits += 1
         if full_hits >= 3:
             activate_combat()

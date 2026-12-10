@@ -3,6 +3,7 @@ extends Reference
 const EXOSUIT = preload("res://scenes/basic_exosuit.tscn")
 const SUIT_MODEL = preload("res://scenes/exosuit.gd")
 const IMPLANTS = preload("res://scenes/implant_profiles.gd")
+const FIREARM = preload("res://scenes/firearm.gd")
 const SUITS = [
     {"name": "Лёгкий", "color": SUIT_MODEL.COLORS[SUIT_MODEL.Frame.LIGHT], "speed": 4.65, "strength": 1.0, "damage": -1.0,
             "detail": "Быстрая ходьба · урон −1"},
@@ -17,7 +18,13 @@ const WEAPONS = [
     {"name": "Ударник", "color": Color("67dbc8"), "reach": 2.85, "damage": 7.0, "tempo": 0.92,
             "detail": "+7 к урону · 2,85 м"},
     {"name": "Таран", "color": Color("ef9764"), "reach": 2.55, "damage": 12.0, "tempo": 0.69,
-            "detail": "+12 к урону · медленно · 2,55 м"}
+            "detail": "+12 к урону · медленно · 2,55 м"},
+    {"name": "Пистолет", "color": Color("e6eafb"), "firearm": FIREARM.Kind.PISTOL,
+            "detail": "7 патронов · 30 урона за попадание"},
+    {"name": "ПП", "color": FIREARM.SMG_ACCENT, "firearm": FIREARM.Kind.SMG,
+            "detail": "12 патронов · очередь из 3 · 12 урона за попадание"},
+    {"name": "Дробовик", "color": FIREARM.SHOTGUN_ACCENT, "firearm": FIREARM.Kind.SHOTGUN,
+            "detail": "4 патрона · до 70 урона вблизи · долгий интервал"}
 ]
 const CHIPS = [
     {"profile": IMPLANTS.OPTIONS[1], "color": Color("75e9d3"), "detail": "Остановка времени 2 с · восстановление 8 с"},

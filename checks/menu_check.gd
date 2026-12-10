@@ -160,7 +160,16 @@ func run():
         yield(screen("level", "Начать с обучения"), "completed")
         tap("Сразу в бой")
         yield(screen("briefing", "Начать"), "completed")
-        tap("Начать")
+        tap("Разговор с Артёмом")
+        yield(screen("dialogue", "Далее"), "completed")
+        var dialogue = button(hud.content, "Далее").get_parent().get_parent()
+        check(dialogue.quotes[0].text != "" and dialogue.quotes[1].text == "",
+                "Первая реплика Артёма показана слева")
+        tap("Далее")
+        yield(self, "idle_frame")
+        check(dialogue.quotes[0].text == "" and dialogue.quotes[1].text != "",
+                "Реплика пилота показана справа")
+        tap("Пропустить разговор")
         yield(self, "idle_frame")
         check(not paused and hud.mode == "play" and hud.step == -1, "Прямой вход запускает парковку без уроков")
         check(not hud.player.has_implant and not hud.implant_button.visible and hud.player.firearm.rounds == 7,

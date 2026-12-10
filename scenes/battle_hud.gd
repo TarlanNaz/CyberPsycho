@@ -4,6 +4,7 @@ const UI = preload("res://scenes/interface_style.gd")
 const MENU = preload("res://scenes/menu_style.gd")
 const MENU_PHOTO = preload("res://scenes/menu_photo.gd")
 const PARKING_PHOTO = preload("res://assets/menu/arena.png")
+const PARKING_DIALOGUE = preload("res://scenes/parking_dialogue.gd")
 const TRAINING = preload("res://scenes/enemy_training.gd")
 const SPARRING_STEP = 7
 const IMPLANTS = preload("res://scenes/implant_profiles.gd")
@@ -130,7 +131,12 @@ func build_interface():
     column.mouse_filter = Control.MOUSE_FILTER_IGNORE
     column.add_constant_override("separation", 6)
     lesson_panel.add_child(column)
-    lesson_title = UI.label(column, "", 13, UI.GOLD)
+    var speakers = HBoxContainer.new()
+    speakers.mouse_filter = Control.MOUSE_FILTER_IGNORE
+    column.add_child(speakers)
+    lesson_title = UI.label(speakers, "", 13, UI.GOLD)
+    lesson_title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+    UI.label(speakers, "ПИЛОТ", 13, UI.MUTED)
     lesson_quote = UI.label(column, "", 19)
     lesson_quote.autowrap = true
     lesson_quote.rect_min_size.y = 58
@@ -370,7 +376,16 @@ func show_briefing():
     UI.label(content, "ЗАДАЧИ", 14, UI.GOLD)
     for task in mission_tasks():
         UI.label(content, "•  " + task, 19)
+    if not house:
+        UI.button(content, "Разговор с Артёмом", self, "show_parking_dialogue")
     UI.button(content, "Начать", self, "start_battle", true).grab_focus()
+
+func show_parking_dialogue():
+    mode = "dialogue"
+    clear_content("МИССИЯ 01", "Парковка", "")
+    var dialogue = PARKING_DIALOGUE.new()
+    dialogue.connect("closed", self, "start_battle")
+    content.add_child(dialogue)
 
 func freeze_world():
     reset_input()
@@ -552,6 +567,8 @@ func _input(event):
             show_levels(level_number)
         elif mode == "training_select":
             show_levels(0)
+        elif mode == "dialogue":
+            show_briefing()
         elif mode == "pause":
             continue_battle()
 

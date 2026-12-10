@@ -5,6 +5,7 @@ const MENU = preload("res://scenes/menu_style.gd")
 const MENU_PHOTO = preload("res://scenes/menu_photo.gd")
 const PARKING_PHOTO = preload("res://assets/menu/arena.png")
 const TRAINING = preload("res://scenes/enemy_training.gd")
+const SPARRING_STEP = 7
 const IMPLANTS = preload("res://scenes/implant_profiles.gd")
 const PARKING_NOTE = "Лера: «Я полезла помочь бойцу после гонга. Артём снова включил его раму с пульта. Меня задело. Я скопировала журнал, а теперь меня заперли. Жду тебя в четвёртой»."
 const HOUSE_NOTE = "Лера: «Я в квартире № 4, на втором. Ключ у охранника здесь, со мной. В моей мастерской этажом выше есть рама. Ею ты выбьешь дверь»."
@@ -393,7 +394,7 @@ func start_tutorial():
     previous_position = player.global_transform.origin
     movement_step = 0
     movement_progress = 0.0
-    opponent.set_physics_process(false)
+    opponent.target = null
     update_lesson()
     resume_world()
 
@@ -575,19 +576,23 @@ func _process(delta):
     elif step == 1 and abs(wrapf(player.get_node("Pilot").facing_yaw - turn_origin, -PI, PI)) > 0.65:
         advance_lesson()
     elif step == 6 and player.attack_time < 0.0:
-        finish_tutorial()
+        advance_lesson()
 
 func advance_lesson():
     step += 1
     turn_origin = player.get_node("Pilot").facing_yaw
     if step == 4:
-        opponent.set_physics_process(true)
+        opponent.target = player
+    elif step == SPARRING_STEP:
+        opponent.health_floor = 0.0
+        opponent.health = opponent.max_health
+        opponent.emit_signal("health_changed", opponent.health, opponent.max_health)
     update_lesson()
 
 func update_lesson():
-    var titles = ["ДВИЖЕНИЕ", "НАПРАВЛЕНИЕ", "УДАР", "РЫВОК", "БЛОК", "КОНТРАТАКА", "КОНТРАТАКА"]
-    var quotes = ["«Начнём с движения.»", "«Развернись в другую сторону.»", "«Попробуй удар. Пока можно в воздух.»", "«Теперь резко смени позицию.»", "«Я иду. Смотри на меня и встреть удар защитой.»", "«Выдержал? Теперь отвечай сразу после блока!»", "«Вот так. Теперь ты готов к бою.»"]
-    var hints = ["", "Потяни пальцем справа, чтобы развернуть бойца.", "Отпусти правый палец для удара.", "Дважды отклони левый стик в одну сторону, возвращая в центр.", "Повернись к сопернику и не атакуй. Блок сработает автоматически.", "Прими удар в блок, затем сразу отпусти правый палец для ответа.", ""] if mobile else ["", "Переведи курсор в сторону — боец повернётся за ним.", "Нажми левую кнопку мыши. Можно ударить в воздух.", "Дважды быстро нажми одно направление, отпуская между нажатиями.", "Наведи курсор на соперника и не атакуй. Блок сработает автоматически.", "Прими удар в блок и сразу нажми левую кнопку мыши.", ""]
+    var titles = ["ДВИЖЕНИЕ", "НАПРАВЛЕНИЕ", "УДАР", "РЫВОК", "БЛОК", "КОНТРАТАКА", "КОНТРАТАКА", "СПАРРИНГ"]
+    var quotes = ["«Начнём с движения.»", "«Развернись в другую сторону.»", "«Попробуй удар. Пока можно в воздух.»", "«Теперь резко смени позицию.»", "«Я иду. Смотри на меня и встреть удар защитой.»", "«Выдержал? Теперь отвечай сразу после блока!»", "«Хороший ответ!»", "«А теперь короткий бой. Попробуй меня победить!»"]
+    var hints = ["", "Потяни пальцем справа, чтобы развернуть бойца.", "Отпусти правый палец для удара.", "Дважды отклони левый стик в одну сторону, возвращая в центр.", "Повернись к сопернику и не атакуй. Блок сработает автоматически.", "Прими удар в блок, затем сразу отпусти правый палец для ответа.", "", "Победи спарринг-партнёра."] if mobile else ["", "Переведи курсор в сторону — боец повернётся за ним.", "Нажми левую кнопку мыши. Можно ударить в воздух.", "Дважды быстро нажми одно направление, отпуская между нажатиями.", "Наведи курсор на соперника и не атакуй. Блок сработает автоматически.", "Прими удар в блок и сразу нажми левую кнопку мыши.", "", "Победи спарринг-партнёра."]
     lesson_title.text = "ТРЕНИРОВКА  /  %s" % titles[step]
     lesson_quote.text = quotes[step]
     lesson_hint.text = hints[step]
@@ -758,7 +763,7 @@ func finish_battle(attacker, victory):
     $TouchControls.hide()
     var loser = opponent if victory else player
     yield(loser.play_defeat(attacker), "completed")
-    if training and training.is_guided() and victory and step == 6:
+    if training and training.is_guided() and victory and step == SPARRING_STEP:
         finish_tutorial()
         return
     mode = "result"

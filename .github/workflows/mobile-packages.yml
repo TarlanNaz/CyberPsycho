@@ -2,9 +2,8 @@ name: Сборка RPM и APK
 
 on:
   workflow_dispatch:
-  pull_request:
   push:
-    branches: [main, master, develop]
+    branches: [main, master, develop, 'codex/**']
     tags: ['v*']
 
 permissions:
@@ -27,8 +26,8 @@ jobs:
 
       - name: Экспорт PCK и сборка RPM
         env:
-          AURORA_SIGN_KEY_B64: ${{ github.event_name != 'pull_request' && secrets.AURORA_SIGN_KEY_B64 || '' }}
-          AURORA_SIGN_CERT_B64: ${{ github.event_name != 'pull_request' && secrets.AURORA_SIGN_CERT_B64 || '' }}
+          AURORA_SIGN_KEY_B64: ${{ !startsWith(github.ref, 'refs/heads/codex/') && secrets.AURORA_SIGN_KEY_B64 || '' }}
+          AURORA_SIGN_CERT_B64: ${{ !startsWith(github.ref, 'refs/heads/codex/') && secrets.AURORA_SIGN_CERT_B64 || '' }}
         run: bash tools/aurora/build-rpm.sh "$RUNNER_TEMP/aurora"
 
       - uses: actions/upload-artifact@v4

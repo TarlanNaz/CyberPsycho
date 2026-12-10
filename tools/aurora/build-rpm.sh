@@ -20,10 +20,15 @@ EOF
 )
 chmod +x "$work/godot.x11.opt.tools.x64"
 
+project="$work/project"
+mkdir -p "$project"
+git ls-files -z | tar --null -T - -cf - | tar -xf - -C "$project"
+cp tools/aurora/export_presets.cfg "$project/export_presets.cfg"
+
 editor="$work/godot.x11.opt.tools.x64"
 "$editor" --version
 LIBGL_ALWAYS_SOFTWARE=1 xvfb-run -a "$editor" --audio-driver Dummy \
-  --path "$PWD" --export-pack SailfishOS "$work/cyberpsycho.pck"
+  --path "$project" --export-pack SailfishOS "$work/cyberpsycho.pck"
 test -s "$work/cyberpsycho.pck"
 
 install -m 644 "$work"/godot.sailfish.opt.* "$work/cyberpsycho.pck" tools/aurora/*.spec tools/aurora/*.desktop "$output/rpm/"

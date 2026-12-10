@@ -87,7 +87,7 @@
 
 ## Сборка для Авроры и Android
 
-Workflow **Сборка RPM и APK** запускается в GitHub Actions вручную, на pull request и при отправке в `main`, `master` или `develop`. В результатах запуска скачайте `aurora-rpm` с двумя RPM и `android-apk` с одним APK для обеих ARM-архитектур. Push тега `v*` загружает три пакета в GitHub Release.
+Workflow **Сборка RPM и APK** запускается в GitHub Actions вручную и при отправке в `main`, `master`, `develop` или ветку `codex/*`. В результатах запуска скачайте `aurora-rpm` с двумя RPM и `android-apk` с одним APK для обеих ARM-архитектур. Push тега `v*` загружает три пакета в GitHub Release.
 
-- **Аврора.** Редактор и 3D-шаблоны берутся из `savegame/godot` версии `v3.5.1-stable-sailfish-3`. RPM подписываются тестовым ключом Aurora SDK (BT) 5.1.5. Для подписи своим ключом добавьте оба секрета Actions — `AURORA_SIGN_KEY_B64` и `AURORA_SIGN_CERT_B64` с содержимым PEM в Base64. Сборки из pull request используют тестовый ключ.
+- **Аврора.** Редактор и 3D-шаблоны берутся из `savegame/godot` версии `v3.5.1-stable-sailfish-3`. RPM подписываются тестовым ключом Aurora SDK (BT) 5.1.5. Для подписи своим ключом добавьте оба секрета Actions — `AURORA_SIGN_KEY_B64` и `AURORA_SIGN_CERT_B64` с содержимым PEM в Base64. Сборки веток `codex/*` используют тестовый ключ.
 - **Android.** Редактор и шаблоны взяты из официального релиза Godot 3.5.1. В APK включены `arm64-v8a` и `armeabi-v7a`. Каждый запуск создаёт новый отладочный ключ, поэтому обновление APK поверх предыдущего может потребовать удаления установленного пакета.

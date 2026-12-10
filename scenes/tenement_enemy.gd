@@ -9,6 +9,9 @@ var landed = false
 func _ready():
     connect("defeated", self, "begin_fall")
 
+func can_prepare_implant():
+    return is_instance_valid(target) and target.has_node("BasicExosuit") and .can_prepare_implant()
+
 func receive_hit(attacker, amount, _allow_block = true):
     if not breach_guard:
         return .receive_hit(attacker, amount, false)

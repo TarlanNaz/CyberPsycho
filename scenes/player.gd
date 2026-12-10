@@ -42,34 +42,19 @@ var shot_direction = Vector3.ZERO
 var shots_left = 0
 var shot_delay = 0.0
 
-var time_stop_duration = IMPLANT_PROFILES.OPTIONS[0].duration
-var neural_recovery = IMPLANT_PROFILES.OPTIONS[0].recovery
-var time_stop_left = 0.0
-var recovery_left = 0.0
-
 func apply_implant_profile(profile):
     time_stop_duration = profile.duration
     neural_recovery = profile.recovery
 
 func activate_time_stop():
-    if not has_implant or get_tree().paused or $HUD.mode != "play" or not combat_enabled or stun_time > 0.0:
+    if not has_implant or get_tree().paused or $HUD.mode != "play":
         return
-    if time_stop_left > 0.0 or recovery_left > 0.0:
-        return
-    time_stop_left = time_stop_duration
-    add_to_group("active_time_stop")
-
-func tick_implant(delta):
-    if time_stop_left > 0.0:
-        time_stop_left = max(0.0, time_stop_left - delta)
-        if time_stop_left == 0.0:
-            remove_from_group("active_time_stop")
-            recovery_left = neural_recovery
-    else:
-        recovery_left = max(0.0, recovery_left - delta)
+    if begin_time_stop(true) and (attack_time >= 0.0 or dash_time > 0.0):
+        time_stop_waiting = false
 
 func _ready():
     ._ready()
+    apply_implant_profile(IMPLANT_PROFILES.OPTIONS[0])
     Input.set_mouse_mode(Input.MOUSE_MODE_VISIBLE)
     if starts_with_pistol:
         equip_firearm(FIREARM.Kind.PISTOL)
@@ -144,6 +129,8 @@ func set_touch_aim(direction):
         touch_aim = direction
 
 func aim_at_screen(position):
+    if not can_act_in_stopped_time():
+        return
     var plane = Plane(Vector3.UP, global_transform.origin.y + 1.2)
     var point = plane.intersects_ray(camera.project_ray_origin(position), camera.project_ray_normal(position))
     if point != null and car_recoil_time <= 0.0 and combat_enabled and stun_time <= 0.0 and attack_time < 0.0 and hit_time <= 0.0:
@@ -153,6 +140,8 @@ func aim_at_screen(position):
 
 func _physics_process(delta):
     tick_implant(delta)
+    if not can_act_in_stopped_time():
+        return
     combat_tick(delta)
     if not combat_enabled:
         return
@@ -213,19 +202,23 @@ func _physics_process(delta):
     vertical_speed = move_and_slide(velocity, Vector3.UP).y
     push_contacted_car(velocity, delta)
     var travel = global_transform.origin - start
-    animate_walk(Vector2(travel.x, travel.z).length(), delta)
+    var distance = Vector2(travel.x, travel.z).length()
+    if direction != Vector2.ZERO and distance > 0.001:
+        time_stop_waiting = false
+    animate_walk(distance, delta)
     animate_combat()
 
 func request_dash(direction):
-    if car_recoil_time > 0.0 or not combat_enabled or stun_time > 0.0 or dash_cooldown > 0.0 or attack_time >= 0.0 or hit_time > 0.0:
+    if not can_act_in_stopped_time() or car_recoil_time > 0.0 or not combat_enabled or stun_time > 0.0 or dash_cooldown > 0.0 or attack_time >= 0.0 or hit_time > 0.0:
         return
     dash_direction = view_pivot.transform.basis.xform(Vector3(direction.x, 0, direction.y)).normalized()
     dash_time = 0.18
     dash_cooldown = 0.65
+    time_stop_waiting = false
     emit_signal("dashed")
 
 func start_attack():
-    if dash_time > 0.0 or car_recoil_time > 0.0:
+    if not can_act_in_stopped_time() or dash_time > 0.0 or car_recoil_time > 0.0:
         return false
     if firearm:
         if get_tree().paused or shots_left > 0 or attack_cooldown > 0.0 or not can_fire():
@@ -234,9 +227,11 @@ func start_attack():
         shot_direction = facing_forward()
         shots_left = firearm.profile.burst
         shot_delay = 0.0
+        time_stop_waiting = false
         return true
     var started = .start_attack()
     if started:
+        time_stop_waiting = false
         apply_touch_facing()
     return started
 

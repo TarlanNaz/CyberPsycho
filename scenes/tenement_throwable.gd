@@ -46,7 +46,7 @@ func _physics_process(delta):
     if holder != null:
         follow_holder()
         return
-    if not in_flight:
+    if not in_flight or not get_tree().get_nodes_in_group("active_time_stop").empty():
         return
     velocity.y -= GRAVITY * delta
     var contact = move_and_collide(velocity * delta)

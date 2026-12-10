@@ -260,6 +260,9 @@ func run():
     yield(create_timer(0.65), "timeout")
     check(player.firearm.rounds == 4 and player.shots_left == 0, "Очередь ПП не расходует патроны дробовика")
 
+    # Защита от эмуляции мыши использует реальные миллисекунды, даже при --fixed-fps.
+    while OS.get_ticks_msec() < player.ignore_mouse_until:
+        yield(self, "idle_frame")
     damage_before = room.dummy.total_damage
     hits_before = room.dummy.hit_count
     yield(strike(2.0, false, 8), "completed")

@@ -6,6 +6,9 @@ const MENU_PHOTO = preload("res://scenes/menu_photo.gd")
 const PARKING_PHOTO = preload("res://assets/menu/arena.png")
 const TRAINING = preload("res://scenes/enemy_training.gd")
 const IMPLANTS = preload("res://scenes/implant_profiles.gd")
+const PARKING_NOTE = "Лера: «Я полезла помочь бойцу после гонга. Артём снова включил его раму с пульта. Меня задело. Я скопировала журнал, а теперь меня заперли. Жду тебя в четвёртой»."
+const HOUSE_NOTE = "Лера: «Я в квартире № 4, на втором. Ключ у охранника здесь, со мной. В моей мастерской этажом выше есть рама. Ею ты выбьешь дверь»."
+
 onready var player = get_parent()
 var house = null
 var boss = null
@@ -202,7 +205,7 @@ func clear_content(kicker, title, subtitle, menu_screen = false):
     if title != "":
         UI.label(content, title, 40, MENU.PAPER if menu_screen else Color("edf2f4"))
     if subtitle != "":
-        UI.label(content, subtitle, 17, UI.MUTED)
+        UI.label(content, subtitle, 17, UI.MUTED).autowrap = true
     if title != "" and not menu_screen:
         content.add_child(HSeparator.new())
     overlay.show()
@@ -330,7 +333,7 @@ func show_level(number):
     column.alignment = BoxContainer.ALIGN_CENTER
     column.add_constant_override("separation", 8)
     row.add_child(column)
-    var description = UI.label(column, "Между рядами машин тебя ждёт противник в экзокостюме. Победи его в бою." if parking else "Найди экзокостюм на третьем этаже и вскрой запертую квартиру.", 20, MENU.PAPER)
+    var description = UI.label(column, "Сестра зовёт на помощь. У подъезда Артём в тяжёлой раме преграждает тебе дорогу." if parking else "Артём остался на парковке. Леру держат в квартире № 4. В её мастерской есть рама, способная выбить дверь.", 20, MENU.PAPER)
     description.autowrap = true
     if parking:
         MENU.button(column, "Начать с обучения", self, "open_training", true, [TRAINING.GUIDED_LESSON]).grab_focus()
@@ -342,13 +345,18 @@ func show_level(number):
 func mission_tasks():
     if house:
         return [house.mission_objective()]
-    return ["Найди противника между рядами машин.", "Победи его в бою."]
+    return ["Найди Артёма между рядами машин.", "Победи его, чтобы пройти к Лере."]
+
+func show_mission_note():
+    UI.label(content, "СООБЩЕНИЕ ЛЕРЫ", 14, UI.GOLD)
+    UI.label(content, HOUSE_NOTE if house else PARKING_NOTE, 17).autowrap = true
 
 func show_briefing():
     mode = "briefing"
     freeze_world()
     clear_content("МИССИЯ 02" if house else "МИССИЯ 01", "Жилой дом" if house else "Парковка",
-            "В подъезде есть лестница. Экипировку и метательные предметы ищи в доме." if house else "У тебя семь патронов. Когда они кончатся, добей босса кулаками.")
+            "После боя на парковке ты вошёл в дом. Леру заперли за то, что она скопировала журнал рамы." if house else "У тебя семь патронов. Когда они кончатся, добей босса кулаками.")
+    show_mission_note()
     UI.label(content, "ЗАДАЧИ", 14, UI.GOLD)
     for task in mission_tasks():
         UI.label(content, "•  " + task, 19)
@@ -423,6 +431,7 @@ func pause_battle():
         clear_content("ТРЕНИРОВКА  /  ПАУЗА", title, subtitle)
     else:
         clear_content("ЖИЛОЙ ДОМ  /  ПАУЗА" if house else "ПАРКОВКА  /  ПАУЗА", "Задачи миссии", PoolStringArray(mission_tasks()).join("  •  "))
+        show_mission_note()
     UI.button(content, "Продолжить", self, "continue_battle", true).grab_focus()
     UI.button(content, "Управление", self, "show_help")
     if step >= 0:
@@ -761,10 +770,14 @@ func finish_battle(attacker, victory):
     elif training:
         clear_content("ТРЕНИРОВКА  /  ИТОГ БОЯ", "Победа" if victory else "Ты повержен", training.opponent_name())
     else:
-        clear_content("ПАРКОВКА  /  ИТОГ БОЯ", "Босс побеждён" if victory else "Ты повержен", "Человек выстоял против машины." if victory else "Следи за замахом. Принимай удар в блок и отвечай.")
+        clear_content("ПАРКОВКА  /  ИТОГ БОЯ", "Босс побеждён" if victory else "Ты повержен", "Артём повержен. У входа в подъезд приходит сообщение." if victory else "Следи за замахом. Принимай удар в блок и отвечай.")
         if victory:
-            UI.button(content, "Продолжить · Жилой дом", self, "open_house")
-    UI.button(content, "Повторить бой", self, "restart_level", true).grab_focus()
+            UI.label(content, HOUSE_NOTE, 17).autowrap = true
+            UI.button(content, "Продолжить · Жилой дом", self, "open_house", true).grab_focus()
+    var continue_story = victory and not training
+    var retry = UI.button(content, "Повторить бой", self, "restart_level", not continue_story)
+    if not continue_story:
+        retry.grab_focus()
     UI.button(content, "В главное меню", self, "return_to_menu")
 
 func _notification(what):

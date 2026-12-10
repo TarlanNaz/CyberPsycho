@@ -1,5 +1,8 @@
 extends "res://scenes/fighter.gd"
 
+const APPEARANCE = preload("res://scenes/enemy_appearance.gd")
+
+export(APPEARANCE.Profile) var appearance = APPEARANCE.Profile.FRAME
 export(NodePath) var target_path
 export(float) var walk_speed = 3.4
 export(float) var stopping_distance = 1.6
@@ -11,6 +14,11 @@ export(float, 0.0, 20.0) var dash_speed = 0.0
 export(float, 0.1, 1.0) var dash_duration = 0.2
 export(float, 0.1, 3.0) var dash_interval = 0.55
 export(float, 0.0, 1.0) var dash_recovery = 0.0
+
+const IMPLANT_WINDUP = 0.7
+const IMPLANT_COUNTER_DELAY = 0.65
+const IMPLANT_RETRY_DELAY = 4.0
+const IMPLANT_ATTACK_PAUSE = 0.9
 
 onready var target = get_node_or_null(target_path)
 onready var navigator = $Navigator
@@ -25,9 +33,12 @@ var combat_random = RandomNumberGenerator.new()
 var dash_time = 0.0
 var dash_cooldown = 0.0
 var dash_direction = Vector3.ZERO
+var implant_windup_left = 0.0
+var attacked_in_time_stop = false
 
 func _ready():
     combat_random.randomize()
+    APPEARANCE.new().apply(self, appearance)
 
 func receive_hit(attacker, amount, allow_block = true):
     var incoming_counter = attacker.attack_kind == 3
@@ -48,9 +59,71 @@ func obstacle_toward_target():
     return hit.get("collider")
 
 func _physics_process(delta):
-    if get_tree().get_nodes_in_group("active_time_stop").size() > 0:
+    tick_implant(delta)
+    if time_stop_duration > 0.0 and update_implant(delta):
+        return
+    if not can_act_in_stopped_time():
         return
     enemy_tick(delta)
+
+func update_implant(delta):
+    if time_stop_left > 0.0 or recovery_left > 0.0 or not combat_enabled:
+        return false
+    var owner = time_stop_owner()
+    if owner != null:
+        cancel_implant_windup()
+        if owner == target and owner.time_stop_duration - owner.time_stop_left >= IMPLANT_COUNTER_DELAY and can_prepare_implant():
+            begin_time_stop()
+        return false
+    if not can_prepare_implant():
+        if implant_windup_left > 0.0:
+            cancel_implant_windup()
+            recovery_left = IMPLANT_RETRY_DELAY
+        return false
+    if implant_windup_left <= 0.0:
+        add_to_group("charging_time_stop")
+        implant_windup_left = IMPLANT_WINDUP
+    else:
+        implant_windup_left = max(0.0, implant_windup_left - delta)
+        if implant_windup_left <= 0.0:
+            cancel_implant_windup()
+            begin_time_stop()
+    face_point(target.global_transform.origin)
+    animate_walk(0.0, delta)
+    animate_combat()
+    return true
+
+func can_prepare_implant():
+    if not is_instance_valid(target) or not target.combat_enabled:
+        return false
+    if attack_time >= 0.0 or dash_time > 0.0 or stun_time > 0.0 or hit_time > 0.0 or block_time > 0.0:
+        return false
+    var offset = target.global_transform.origin - global_transform.origin
+    return abs(offset.y) < 0.6 and offset.length() <= attack_reach + 2.4 and obstacle_toward_target() == target
+
+func cancel_implant_windup():
+    implant_windup_left = 0.0
+    if is_in_group("charging_time_stop"):
+        remove_from_group("charging_time_stop")
+
+func start_attack():
+    if time_stop_left > 0.0 and attacked_in_time_stop:
+        return false
+    var started = .start_attack()
+    if started and time_stop_left > 0.0:
+        attacked_in_time_stop = true
+    return started
+
+func end_time_stop():
+    if attack_time >= 0.0 and attack_time < HIT_TIMES[attack_kind]:
+        attack_time = -1.0
+    .end_time_stop()
+    attacked_in_time_stop = false
+    attack_decision_in = max(attack_decision_in, IMPLANT_ATTACK_PAUSE)
+
+func disable_combat():
+    cancel_implant_windup()
+    .disable_combat()
 
 func enemy_tick(delta):
     normal_enemy_tick(delta)

@@ -27,7 +27,7 @@ func run():
         var health = boss.health
         boss.receive_hit(player, 10)
         check(boss.health == health - 10 and boss.full_hits == i + 1, "Вводный удар наносит полный урон " + str(i + 1))
-    check(boss.throws_enabled and boss.combat_phase == boss.CombatPhase.ACTIVE and is_equal_approx(boss.walk_speed, 3.4) and boss.attack_damage == 10, "Третий удар восстанавливает боевые параметры")
+    check(boss.throws_enabled and boss.combat_phase == boss.CombatPhase.ACTIVE and is_equal_approx(boss.walk_speed, 3.8) and boss.attack_damage == 14, "Третий удар запускает усиленную фазу и включает машины")
     boss.hit_time = 0
     boss.stun_time = 0
     boss.attack_time = -1

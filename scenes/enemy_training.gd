@@ -6,16 +6,23 @@ const OPPONENTS = [
     {"name": "Человек с имплантом", "scene": preload("res://scenes/implant_enemy.tscn")}
 ]
 const SELECTION = "training_opponent"
+const GUIDED_LESSON = -1
 
+var selection = 0
 var opponent_index = 0
 var opponent
 
 func _ready():
     var tree = get_tree()
     if tree.has_meta(SELECTION):
-        opponent_index = tree.get_meta(SELECTION)
+        selection = tree.get_meta(SELECTION)
         tree.remove_meta(SELECTION)
+    if not is_guided():
+        opponent_index = selection
     opponent = OPPONENTS[opponent_index].scene.instance()
+    if is_guided():
+        opponent.max_health = 24.0
+        opponent.health_floor = 1.0
     opponent.target_path = NodePath("../Player")
     opponent.translation = $OpponentStart.translation
     opponent.rotation_degrees.y = 180.0
@@ -28,3 +35,6 @@ func _ready():
 
 func opponent_name():
     return OPPONENTS[opponent_index].name
+
+func is_guided():
+    return selection == GUIDED_LESSON

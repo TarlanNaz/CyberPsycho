@@ -14,6 +14,8 @@ export(bool) var is_boss = false
 export(float, 0.1, 5.0) var stun_duration = 0.9
 export(float, 0.5, 3.0) var attack_speed = 1.0
 export(float, 0.25, 2.0) var hit_recovery_scale = 1.0
+export(float, 0.0, 10.0) var time_stop_duration = 0.0
+export(float, 1.0, 60.0) var neural_recovery = 12.0
 
 const HIT_TIMES = [0.26, 0.40, 0.48, 0.22]
 const ATTACK_DURATIONS = [0.62, 0.80, 0.95, 0.58]
@@ -27,11 +29,16 @@ var hit_time = 0.0
 var block_time = 0.0
 var pilot_damage = 0.0
 var health = 0.0
+var health_floor = 0.0
 var combat_enabled = true
 var stun_time = 0.0
 var finisher_attacker = null
 var finishing_contact = false
 var finisher_travel = 0.0
+var time_stop_left = 0.0
+var recovery_left = 0.0
+var time_stop_source = null
+var time_stop_waiting = false
 
 func _ready():
     add_to_group("fighters")
@@ -39,6 +46,49 @@ func _ready():
         add_to_group("bosses")
     health = max_health
     emit_signal("health_changed", health, max_health)
+
+func time_stop_owner():
+    var sources = get_tree().get_nodes_in_group("active_time_stop")
+    return null if sources.empty() else sources[0]
+
+func can_act_in_stopped_time():
+    var owner = time_stop_owner()
+    return owner == null or owner == self or (time_stop_source == owner and time_stop_left > 0.0)
+
+func begin_time_stop(wait_for_action = false):
+    if not combat_enabled or time_stop_duration <= 0.0 or stun_time > 0.0 or time_stop_left > 0.0 or recovery_left > 0.0:
+        return false
+    time_stop_left = time_stop_duration
+    time_stop_source = time_stop_owner()
+    if time_stop_source == null:
+        add_to_group("active_time_stop")
+    else:
+        time_stop_waiting = wait_for_action
+        add_to_group("countering_time_stop")
+    return true
+
+func tick_implant(delta):
+    if time_stop_left <= 0.0:
+        if time_stop_owner() == null:
+            recovery_left = max(0.0, recovery_left - delta)
+        return
+    # Ответ действует только внутри остановки, которую начал другой боец.
+    if not is_in_group("active_time_stop") and (not is_instance_valid(time_stop_source) or time_stop_source != time_stop_owner()):
+        end_time_stop()
+    elif not time_stop_waiting:
+        time_stop_left = max(0.0, time_stop_left - delta)
+        if time_stop_left <= 0.0:
+            end_time_stop()
+
+func end_time_stop():
+    if is_in_group("active_time_stop"):
+        remove_from_group("active_time_stop")
+    if is_in_group("countering_time_stop"):
+        remove_from_group("countering_time_stop")
+    time_stop_left = 0.0
+    time_stop_source = null
+    time_stop_waiting = false
+    recovery_left = neural_recovery
 
 func start_attack():
     if not combat_enabled or health <= 0.0 or stun_time > 0.0 or attack_time >= 0.0 or hit_time > 0.0 or block_time > 0.24:
@@ -83,9 +133,12 @@ func combat_tick(delta):
 func facing_forward():
     return global_transform.basis.xform(Vector3.FORWARD.rotated(Vector3.UP, $Pilot.facing_yaw)).normalized()
 
+func attack_targets():
+    return get_tree().get_nodes_in_group("fighters")
+
 func strike():
     var origin = global_transform.origin + Vector3.UP * 1.45
-    for other in get_tree().get_nodes_in_group("fighters"):
+    for other in attack_targets():
         if other == self or not other.combat_enabled:
             continue
         var offset = other.global_transform.origin - global_transform.origin
@@ -103,7 +156,7 @@ func strike():
             return
 
 func receive_hit(attacker, amount, allow_block = true):
-    if not combat_enabled or health <= 0.0 or amount <= 0.0:
+    if not combat_enabled or health <= health_floor or amount <= 0.0:
         return false
     var toward = attacker.global_transform.origin - global_transform.origin
     var interrupted_windup = is_winding_up()
@@ -125,9 +178,9 @@ func receive_hit(attacker, amount, allow_block = true):
         counter_time = 0.0
         block_time = 0.0
         attack_cooldown = max(attack_cooldown, 0.45)
-    var damage = min(health, amount)
+    var damage = min(health - health_floor, amount)
     pilot_damage += damage
-    health = max(0.0, health - damage)
+    health = max(health_floor, health - damage)
     emit_signal("health_changed", health, max_health)
     emit_signal("hit_received", blocked)
     if health <= 0.0:
@@ -137,6 +190,8 @@ func receive_hit(attacker, amount, allow_block = true):
 
 func disable_combat():
     combat_enabled = false
+    if time_stop_left > 0.0:
+        end_time_stop()
     attack_time = -1.0
     counter_time = 0.0
     hit_time = 0.0

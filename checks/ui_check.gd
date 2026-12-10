@@ -1,39 +1,31 @@
 extends SceneTree
 
 var failures = 0
-var arena
 var player
 var hud
-var boss
-
-func check(value, message):
-    if not value:
-        failures += 1
-        printerr("FAIL: ", message)
-    else:
-        print("PASS: ", message)
+var partner
 
 func _init():
     call_deferred("run")
+
+func check(condition, message):
+    if condition:
+        print("PASS: ", message)
+    else:
+        failures += 1
+        print("FAIL: ", message)
+    return condition
 
 func frame():
     yield(self, "idle_frame")
     yield(self, "idle_frame")
 
-func screenshot(path):
-    yield(self, "idle_frame")
+func screenshot(name):
     yield(VisualServer, "frame_post_draw")
     var image = get_root().get_texture().get_data()
     image.flip_y()
-    image.save_png(path)
-
-func buttons(container):
-    var result = []
-    for child in container.get_children():
-        if child is Button:
-            result.append(child.text)
-        result += buttons(child)
-    return result
+    var path = "user://training-check-%d-%s.png" % [int(OS.window_size.x), name]
+    check(image.save_png(path) == OK, "Снимок «%s»" % name)
 
 func press(container, caption):
     for child in container.get_children():
@@ -44,171 +36,214 @@ func press(container, caption):
             return true
     return false
 
-func run():
-    arena = load("res://scenes/arena.tscn").instance()
-    get_root().add_child(arena)
-    current_scene = arena
-    yield(frame(), "completed")
-    player = get_nodes_in_group("fighters")[0]
-    for fighter in get_nodes_in_group("fighters"):
-        if fighter.has_node("HUD"):
-            player = fighter
-    hud = player.get_node("HUD")
-    boss = hud.boss
-    check(paused and hud.mode == "menu", "Стартовое меню останавливает уровень")
-    yield(screenshot("res://checks/menu.png"), "completed")
-    check(buttons(hud.content) == ["Играть", "Настройки", "Выход"], "Три кнопки на старте")
-    press(hud.content, "Настройки")
-    check(buttons(hud.content) == ["Управление", "Назад"], "Разделы настроек")
-    press(hud.content, "Управление")
-    yield(screenshot("res://checks/help.png"), "completed")
-    press(hud.content, "Назад")
-    check(hud.mode == "settings", "Возврат из управления в настройки")
-    press(hud.content, "Назад")
-    press(hud.content, "Играть")
-    check(buttons(hud.content) == ["1", "2", "Тренировка", "Назад"], "Выбор по номеру и вход в тренировку")
-    for number in ["2", "1"]:
-        press(hud.content, number)
+func current_hud(path):
+    hud = current_scene.get_node(path)
+    player = hud.player
+    partner = hud.opponent
 
-        var picture = hud.content.get_child(3).get_child(0)
-        check(hud.mode == "level" and picture is TextureRect and picture.texture != null and paused, "Карточка уровня " + number)
-        if number == "2":
-            press(hud.content, "Назад")
-    press(hud.content, "Начать с обучения")
-    check(hud.mode == "briefing" and paused, "Вступление парковки до начала игры")
-    press(hud.content, "Начать")
+func window_position(position):
+    var viewport = get_root()
+    var stretch = viewport.get_final_transform()
+    var scaled_size = stretch.basis_xform(viewport.get_visible_rect().size)
+    var letterbox = (OS.window_size - scaled_size) * 0.5
+    return stretch.xform(position) + letterbox
+
+func touch(index, position, pressed):
+    var event = InputEventScreenTouch.new()
+    event.index = index
+    event.pressed = pressed
+    event.position = window_position(position)
+    Input.parse_input_event(event)
+
+func drag(index, position):
+    var event = InputEventScreenDrag.new()
+    event.index = index
+    event.position = window_position(position)
+    Input.parse_input_event(event)
+
+func walk(action):
+    Input.action_press(action)
+    yield(create_timer(0.42), "timeout")
+    Input.action_release(action)
     yield(frame(), "completed")
-    check(not paused and not boss.is_physics_processing(), "Обучение: враг ждёт, мир доступен")
-    if "menu_only" in OS.get_cmdline_args():
-        print("MENU_CHECK_FAILURES=", failures)
-        quit(failures)
-        return
-    var start = player.global_transform.origin
-    # Неверное направление не должно закрывать первую реплику.
-    player.global_translate(Vector3.RIGHT * 0.5)
-    hud._process(0.01)
-    check(hud.movement_step == 0 and hud.step == 0, "Неверное направление не засчитывается")
-    for index in range(4):
-        var actions = ["walk_left", "walk_right", "walk_forward", "walk_back"]
-        Input.action_press(actions[index])
-        yield(create_timer(0.4), "timeout")
-        Input.action_release(actions[index])
-        yield(frame(), "completed")
+
+func run():
+    change_scene(ProjectSettings.get_setting("application/run/main_scene"))
+    yield(frame(), "completed")
+    current_hud("PlayerStart/Player/HUD")
+    check(paused and hud.mode == "menu", "Стартовое меню останавливает уровень")
+    press(hud.content, "Начать")
+    press(hud.content, "Тренировка")
+    check(press(hud.content, "Обучение"), "Обучение доступно из меню тренировки")
+    yield(frame(), "completed")
+    current_hud("Player/HUD")
+    check(not paused and partner == hud.training.opponent and partner.is_physics_processing() and partner.target == null
+            and not is_instance_valid(hud.boss), "На отдельной арене партнёр ждёт до урока блока")
+
+    yield(self, "physics_frame")
+    yield(self, "physics_frame")
+    check(is_equal_approx(partner.get_node("Pilot").left_elbow_joint.rotation.x, 1.7), "Партнёр держит боевую стойку во время ожидания")
+    partner.receive_hit(player, 1.0, false)
+    yield(create_timer(0.10), "timeout")
+    check(partner.hit_time > 0.0 and partner.get_node("Pilot").rotation.x > 0.0,
+            "Партнёр показывает отдачу от учебного удара")
+    yield(walk("walk_right"), "completed")
+    check(hud.step == 0 and hud.movement_step == 0, "Неверное направление не засчитывается")
+    var actions = ["walk_left", "walk_right", "walk_forward", "walk_back"]
+    for index in range(actions.size()):
+        yield(walk(actions[index]), "completed")
         if index < 3:
             check(hud.step == 0 and hud.movement_step == index + 1, "Отдельный шаг направления " + str(index + 1))
     check(hud.step == 1, "Четыре направления завершены до поворота")
-    player.get_node("Pilot").rotation.y += 1.0
-    hud._process(0.01)
-    check(hud.step == 2, "Поворот открывает урок удара")
-    player.start_attack()
-    check(hud.step == 3, "Настоящее начало атаки открывает рывок")
-    player.attack_time = -1
-    player.request_dash(Vector2.LEFT)
-    check(hud.step == 4 and boss.is_physics_processing(), "Рывок включает врага и урок блока")
-    player.dash_time = 0
-    # Реальный блок и контратака через существующие боевые методы.
+
+    var controls = player.get_node("HUD/TouchControls")
+    var aim = Vector2(700, 500)
+    touch(1, aim, true)
+    drag(1, aim + Vector2.UP * 60)
+    yield(create_timer(0.3), "timeout")
+    check(controls.look_finger == 1 and hud.step == 2, "Правый стик поворачивает бойца")
+    touch(1, aim, false)
+    yield(frame(), "completed")
+    check(hud.step == 3 and player.attack_time >= 0.0, "Отпускание правого стика запускает удар")
+    yield(create_timer(0.68), "timeout")
+
+    var dash_position = controls.stick_center() + Vector2.RIGHT * 56
+    touch(0, dash_position, true)
+    touch(0, dash_position, false)
+    yield(create_timer(0.08), "timeout")
+    touch(0, dash_position, true)
+    touch(0, dash_position, false)
+    yield(frame(), "completed")
+    if not check(hud.step == 4 and partner.target == player, "Двойное отклонение запускает рывок и включает партнёра"):
+        quit(failures)
+        return
+    yield(create_timer(0.25), "timeout")
+
     player.global_transform.origin = Vector3(0, 0, 0)
-    boss.global_transform.origin = Vector3(0, 0, -2)
-    player.face_point(boss.global_transform.origin)
-    boss.face_point(player.global_transform.origin)
-    boss.full_hits = 3
-    boss.throws_enabled = true
-    player.receive_hit(boss, 10)
-    check(hud.step == 5, "Фронтальный блок открывает урок контратаки")
-    player.block_time = 0.2
-    player.start_attack()
-    check(hud.step == 6 and player.attack_kind == 3, "Реальная контратака завершает обучение")
-    hud._process(6.1)
-    check(hud.step == -1 and not hud.lesson_panel.visible, "После последней реплики диалог закрывается")
-    hud.pause_battle()
-    check(paused and hud.mode == "pause", "Пауза останавливает мир")
-    yield(screenshot("res://checks/pause.png"), "completed")
-    hud.continue_battle()
-    hud.step = 0
-    hud.movement_step = 0
-    hud.mobile = true
-    player.get_node("HUD/TouchControls").show()
-    hud.update_lesson()
-    hud.lesson_panel.show()
-    boss.set_physics_process(false)
-    yield(screenshot("res://checks/dialogue.png"), "completed")
-    var touch = player.get_node("HUD/TouchControls")
-    var press = InputEventScreenTouch.new()
-    press.index = 0
-    press.position = touch.stick_center() + Vector2.RIGHT * 48
-    press.pressed = true
-    touch._unhandled_input(press)
-    check(touch.direction.x > 0.5, "Сенсорный стик принимает направление")
-    var aim = InputEventScreenTouch.new()
-    aim.index = 1
-    aim.position = touch.aim_center()
-    aim.pressed = true
-    touch._unhandled_input(aim)
-    player.attack_time = -1
-    hud.pause_battle()
-    check(touch.direction == Vector2.ZERO and touch.look_finger == -1 and player.attack_time < 0, "Пауза сбрасывает оба пальца без удара")
-    hud.continue_battle()
-    check(touch.direction == Vector2.ZERO and player.touch_aim == Vector2.ZERO, "Продолжение не восстанавливает удержание")
-    hud.start_battle()
-    check(hud.step == -1 and boss.is_physics_processing(), "Пропуск обучения запускает бой")
-    player.health = 1
-    player.attack_time = -1
-    player.receive_hit(boss, 100)
+    partner.global_transform.origin = Vector3(0, 0, -1.9)
+    player.face_point(partner.global_transform.origin)
+    partner.face_point(player.global_transform.origin)
+    for _tick in range(120):
+        if player.can_counter():
+            break
+        yield(self, "physics_frame")
+    check(hud.step == 5 and player.can_counter(), "Удар партнёра принят в блок в живой симуляции")
+    aim = controls.aim_center()
+    touch(1, aim, true)
+    touch(1, aim, false)
+    yield(frame(), "completed")
+    check(hud.step == 6 and player.attack_kind == 3, "После блока правый стик запускает контратаку")
+    yield(create_timer(0.7), "timeout")
+    check(hud.step == hud.SPARRING_STEP and not paused and partner.health == 24.0,
+            "После контратаки начинается короткий бой с тем же партнёром")
+    for _tick in range(900):
+        if hud.finished:
+            break
+        if partner.is_winding_up() or player.can_counter():
+            player.start_attack()
+        yield(self, "physics_frame")
+    check(hud.mode == "finishing", "Победа в спарринге запускает анимацию падения")
+    yield(create_timer(1.6), "timeout")
+    check(hud.mode == "training_complete" and paused and not controls.visible
+            and not hud.lesson_panel.visible, "Экран завершения останавливает тренировку")
+    yield(screenshot("complete"), "completed")
+    var next_level = hud.content.get_focus_owner()
+    if not check(next_level is Button and next_level.text == "Перейти на парковку", "После обучения доступен переход на парковку"):
+        quit(failures)
+        return
+    var next_position = next_level.get_global_rect().get_center()
+    touch(0, next_position, true)
+    touch(0, next_position, false)
+    yield(frame(), "completed")
+    current_hud("PlayerStart/Player/HUD")
+    check(paused and hud.mode == "briefing" and not is_instance_valid(hud.training), "Переход открывает вступление первого уровня")
+    press(hud.content, "Начать")
+    check(hud.mode == "play" and hud.step == -1 and not paused and partner.is_physics_processing()
+            and player.health == player.max_health and partner.health == partner.max_health
+            and partner.full_hits == 0 and not partner.throws_enabled, "На парковке начинается свежий бой без уроков")
+
+    player.receive_hit(partner, 10000, false)
     check(hud.finished and hud.mode == "finishing", "Результат ждёт анимацию поражения")
     yield(create_timer(2.2), "timeout")
     check(hud.mode == "result" and hud.overlay.visible, "Экран поражения после анимации")
-    yield(screenshot("res://checks/result.png"), "completed")
-    hud.replay_battle()
+    press(hud.content, "Повторить бой")
     yield(frame(), "completed")
-    yield(frame(), "completed")
-    player = current_scene.get_node("PlayerStart/Player")
-    hud = player.get_node("HUD")
-    boss = hud.boss
+    current_hud("PlayerStart/Player/HUD")
     press(hud.content, "Начать")
-    check(hud.mode == "play" and player.health == player.max_health and boss.health == boss.max_health, "Повтор пересоздаёт бой без меню со свежим здоровьем")
-    boss.receive_hit(player, 10000)
+    check(hud.mode == "play" and hud.step == -1 and player.health == player.max_health
+            and partner.health == partner.max_health, "Повтор первого уровня открывает свежий бой")
+    partner.receive_hit(player, 10000)
     yield(create_timer(2.2), "timeout")
-    check(hud.mode == "result" and hud.content.get_child(1).text == "Босс побеждён", "Экран победы после падения босса")
+    check(hud.mode == "result" and hud.content.get_child(1).text == "Босс побеждён", "Победа над боссом сохраняет сюжетный итог")
+    var received_note = false
+    for child in hud.content.get_children():
+        if child is Label and child.text == hud.HOUSE_NOTE:
+            received_note = true
+    check(received_note, "После победы Лера сообщает, как открыть дверь")
+    press(hud.content, "Продолжить · Жилой дом")
+    yield(frame(), "completed")
+    current_hud("Player/HUD")
+    check(hud.mode == "briefing" and hud.house != null, "Победа ведёт к заданию в жилом доме")
+    press(hud.content, "Начать")
+    hud.pause_battle()
+    press(hud.content, "В главное меню")
+    yield(frame(), "completed")
+    current_hud("PlayerStart/Player/HUD")
+    check(paused and hud.mode == "menu", "Из дома можно вернуться в главное меню")
+
+    press(hud.content, "Начать")
+    press(hud.content, "1  /  Парковка")
+    press(hud.content, "Начать с обучения")
+    yield(frame(), "completed")
+    current_hud("Player/HUD")
+    controls = player.get_node("HUD/TouchControls")
+    check(hud.training.is_guided() and hud.step == 0, "С карточки парковки открывается та же тренировка")
+    yield(screenshot("lesson"), "completed")
+    for direction in hud.MOVE_DIRECTIONS:
+        var target = controls.stick_center() + direction * 60
+        touch(0, target, true)
+        yield(create_timer(0.42), "timeout")
+        touch(0, target, false)
+        yield(frame(), "completed")
+    check(hud.step == 1, "Левый стик проходит все четыре направления")
+    touch(0, controls.stick_center() + Vector2.RIGHT * 52, true)
+    touch(1, controls.aim_center(), true)
+    yield(frame(), "completed")
+    check(controls.move_finger == 0 and controls.look_finger == 1,
+            "Стики принимают два пальца одновременно (%d, %d)" % [controls.move_finger, controls.look_finger])
+    yield(screenshot("both-sticks"), "completed")
+    hud.pause_button.emit_signal("pressed")
+    check(paused and hud.mode == "pause" and controls.direction == Vector2.ZERO
+            and controls.look_finger == -1 and player.attack_time < 0, "Пауза сбрасывает оба пальца без удара")
+    press(hud.content, "Продолжить")
+    touch(0, controls.stick_center(), false)
+    touch(1, controls.aim_center(), false)
+    check(not paused and player.touch_aim == Vector2.ZERO and player.attack_time < 0,
+            "Отпускание после паузы не вызывает удар")
+    hud.pause_button.emit_signal("pressed")
+    press(hud.content, "Начать заново")
+    yield(frame(), "completed")
+    current_hud("Player/HUD")
+    check(hud.mode == "play" and hud.step == 0 and hud.movement_step == 0
+            and partner.target == null, "Перезапуск сохраняет режим и возвращает первый урок")
+    hud.pause_button.emit_signal("pressed")
+    check(press(hud.content, "Пропустить обучение"), "В паузе доступен пропуск обучения")
+    yield(frame(), "completed")
+    current_hud("PlayerStart/Player/HUD")
+    check(paused and hud.mode == "briefing", "Пропуск ведёт ко вступлению парковки")
     hud.return_to_menu()
     yield(frame(), "completed")
-    yield(frame(), "completed")
-    check(paused and current_scene.get_node("PlayerStart/Player/HUD").mode == "menu", "Возврат открывает главное меню")
-    player = current_scene.get_node("PlayerStart/Player")
-    hud = player.get_node("HUD")
-    hud.mobile = true
-    press(hud.content, "Играть")
-    press(hud.content, "1")
-    press(hud.content, "Начать с обучения")
-    check(hud.mode == "briefing" and paused, "Вступление парковки до начала игры")
+    current_hud("PlayerStart/Player/HUD")
     press(hud.content, "Начать")
+    press(hud.content, "Тренировка")
+    press(hud.content, "Человек с имплантом")
     yield(frame(), "completed")
-    yield(screenshot("res://checks/dialogue.png"), "completed")
-    touch = player.get_node("HUD/TouchControls")
-    for index in range(4):
-        var finger = InputEventScreenTouch.new()
-        finger.index = 0
-        finger.pressed = true
-        finger.position = touch.stick_center() + hud.MOVE_DIRECTIONS[index] * 60
-        touch._unhandled_input(finger)
-        yield(create_timer(0.4), "timeout")
-        finger.pressed = false
-        touch._unhandled_input(finger)
-        yield(frame(), "completed")
-    check(hud.step == 1, "Сенсорный стик проходит все четыре направления")
-    Input.action_press("walk_right")
-    hud.pause_battle()
-    hud.continue_battle()
-    var held_position = player.global_transform.origin
-    yield(create_timer(0.15), "timeout")
-    check(player.global_transform.origin.distance_to(held_position) < 0.05, "После паузы зажатая клавиша не двигает игрока")
-    Input.action_release("walk_right")
-    hud.pause_battle()
-    hud.restart_level()
+    current_hud("Player/HUD")
+    check(hud.step == -1 and hud.training.opponent_index == 2, "Свободный поединок запускается с выбранным соперником")
+    hud.pause_button.emit_signal("pressed")
+    press(hud.content, "Начать заново")
     yield(frame(), "completed")
-    yield(frame(), "completed")
-    hud = current_scene.get_node("PlayerStart/Player/HUD")
-    press(hud.content, "Начать")
-    check(hud.mode == "play" and hud.step == 0 and hud.movement_step == 0, "Перезапуск обучения возвращает первый диалог")
+    current_hud("Player/HUD")
+    check(hud.step == -1 and hud.training.opponent_index == 2, "Повтор свободного поединка сохраняет соперника")
     print("UI_CHECK_FAILURES=", failures)
     quit(failures)
-

@@ -12,8 +12,8 @@ for asset in godot.x11.opt.tools.x64 godot.sailfish.opt.arm64 godot.sailfish.opt
 done
 (
   cd "$work"
-  sha256sum --check <<'EOF'
-160fd8be6ddf1cb45381f6307aa7c45d6833a25de893bbbe5f5578d5ab40f45b7  godot.x11.opt.tools.x64
+  sha256sum --check --strict <<'EOF'
+160fd8be6ddf1cb45381f6307aa7c45d6833a25de893bbe5f5578d5ab40f45b7  godot.x11.opt.tools.x64
 ce9ad930b19285fe8ee2549affd27984a9db467967b7eea24b09165e66e47915  godot.sailfish.opt.arm64
 763635f198b8c5c83511aaf47ea6da10663c7f95b65349de80425d4e770b8a52  godot.sailfish.opt.arm
 EOF
@@ -52,11 +52,13 @@ docker run --rm --user "$(id -u):$(id -g)" -e HOME=/tmp \
       apptool config --sign-key /tmp/aurora-key.pem --sign-cert /tmp/aurora-cert.pem
     fi
     unset key_b64 cert_b64 AURORA_SIGN_KEY_B64 AURORA_SIGN_CERT_B64
-    apptool build --arm32 --arm64 --noval
+    apptool build --arm32 --arm64 --nosign --noval
+    apptool sign
     for arch in aarch64 armv7hl; do
       package="RPMS/io.github.tarlannaz.cyberpsycho-1.0.0-1.$arch.rpm"
       test -s "$package"
       test "$(rpm -qp --qf "%{ARCH}" "$package")" = "$arch"
       rpm -qpl "$package"
+      rpmsign-external dump "$package"
     done
   '

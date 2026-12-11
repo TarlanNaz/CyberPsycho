@@ -11,13 +11,13 @@ const FLOOR = Color("344149")
 const GOLD = Color("f2bb5b")
 const TEAL = Color("66dece")
 const BLUE = Color("8baeff")
-enum Slot { SUIT, WEAPON, CHIP }
+enum Slot { SUIT, GLOVES, FIREARM, CHIP }
 
 var geo = GEOMETRY.new()
 var kit = EQUIPMENT.new(geo)
 var dummy
 var samples = []
-var selection = [1, -1, 1]
+var selection = [1, -1, -1, 1]
 var action_requested = false
 var base_damage
 var base_reach
@@ -79,7 +79,7 @@ func build_hall():
 func build_tables():
     for side in [-1, 1]:
         var color = GOLD if side == -1 else BLUE
-        var caption = "ОРУЖИЕ" if side == -1 else "ИМПЛАНТЫ"
+        var caption = "ПЕРЧАТКИ И ОРУЖИЕ" if side == -1 else "ИМПЛАНТЫ"
         var table = Spatial.new()
         table.name = "Weapons" if side == -1 else "Implants"
         table.translation.x = side * 8.55
@@ -93,20 +93,21 @@ func build_tables():
         geo.box(table, Vector3(-side * 1.255, 0.99, 0), Vector3(0.055, 0.08, table_length - 0.23), color, false)
         geo.box(table, Vector3(0, 1.18, -end + 0.12), Vector3(2.52, 0.23, 0.16), GRAPHITE)
         geo.sign(table, Vector3(0, 1.6, -end + 0.04), caption, color, 0.029)
-        var slot = Slot.WEAPON if side == -1 else Slot.CHIP
-        var items = EQUIPMENT.WEAPONS if slot == Slot.WEAPON else EQUIPMENT.CHIPS
-        var spacing = 1.75 if slot == Slot.WEAPON else 2.23
-        for index in range(items.size()):
-            var z = (index - (items.size() - 1) * 0.5) * spacing
+        var items = EQUIPMENT.GLOVES + EQUIPMENT.FIREARMS if side == -1 else EQUIPMENT.CHIPS
+        var spacing = 1.75 if side == -1 else 2.23
+        for position in range(items.size()):
+            var item = items[position]
+            var slot = Slot.CHIP if side == 1 else (Slot.FIREARM if item.has("firearm") else Slot.GLOVES)
+            var index = position - EQUIPMENT.GLOVES.size() if slot == Slot.FIREARM else position
+            var z = (position - (items.size() - 1) * 0.5) * spacing
             var point = Vector3(0, 1.12, z)
-            var item = items[index]
-            var caption_item = item.name if slot == Slot.WEAPON else item.profile.name
+            var caption_item = item.profile.name if slot == Slot.CHIP else item.name
             geo.box(table, point, Vector3(1.93, 0.08, 1.60), GRAPHITE)
             var marker = geo.box(table, point + Vector3(-side * 0.93, 0.049, 0),
                     Vector3(0.055, 0.019, 1.54), STEEL, false)
             if slot == Slot.CHIP:
                 kit.add_chip(table, index, point + Vector3(0, 0.035, -0.14))
-            elif item.has("firearm"):
+            elif slot == Slot.FIREARM:
                 var model = EQUIPMENT.FIREARM.new(item.firearm)
                 model.name = "FirearmSample%d" % item.firearm
                 model.translation = point + Vector3(-0.25, 0.16, -0.25)
@@ -183,17 +184,17 @@ func interaction():
     var slot = nearest.slot
     var index = nearest.index
     var already_equipped = selection[slot] == index
-    var text = ["Надеть: ", "Установить: ", "Вставить чип: "][slot] + nearest.name
+    var text = ["Надеть: ", "Надеть: ", "Взять: ", "Вставить чип: "][slot] + nearest.name
     var blocked = false
-    if slot == Slot.WEAPON and EQUIPMENT.WEAPONS[index].has("firearm"):
+    if slot == Slot.FIREARM:
         text = ("Вернуть: " if already_equipped else "Взять: ") + nearest.name
     elif already_equipped:
-        text = ("Снять: " if slot == Slot.WEAPON else "Уже выбран: ") + nearest.name
-        blocked = slot != Slot.WEAPON
+        text = ("Снять: " if slot == Slot.GLOVES else "Уже выбран: ") + nearest.name
+        blocked = slot != Slot.GLOVES
     elif slot == Slot.CHIP and player.time_stop_left + player.recovery_left > 0.0:
         text = "Имплант занят"
         blocked = true
-    if slot == Slot.WEAPON and player.firearm and player.firearm.rounds == 0:
+    if slot == Slot.FIREARM and player.firearm and player.firearm.rounds == 0:
         blocked = true
     return {"text": text, "detail": nearest.detail, "blocked": blocked, "slot": slot, "index": index}
 
@@ -206,21 +207,22 @@ func equip_sample():
     match slot:
         Slot.SUIT:
             fit_suit()
-            fit_weapon()
-        Slot.WEAPON:
+            fit_gloves()
+        Slot.GLOVES:
+            fit_gloves()
+        Slot.FIREARM:
             var index = selection[slot]
-            if index >= 0 and EQUIPMENT.WEAPONS[index].has("firearm"):
-                player.equip_firearm(EQUIPMENT.WEAPONS[index].firearm)
+            if index >= 0:
+                player.equip_firearm(EQUIPMENT.FIREARMS[index].firearm)
             else:
                 player.unequip_firearm()
-            fit_weapon()
         Slot.CHIP:
             player.apply_implant_profile(EQUIPMENT.CHIPS[selection[Slot.CHIP]].profile)
     refresh_loadout(slot)
 
 func on_firearm_discarded():
-    selection[Slot.WEAPON] = -1
-    refresh_loadout(Slot.WEAPON)
+    selection[Slot.FIREARM] = -1
+    refresh_loadout(Slot.FIREARM)
 
 func refresh_loadout(slot):
     update_attack()
@@ -236,33 +238,35 @@ func fit_suit():
     suit.frame = index
     player.mount_exosuit(suit, frame.strength, frame.speed)
 
-func fit_weapon():
-    var index = selection[Slot.WEAPON]
+func fit_gloves():
+    var index = selection[Slot.GLOVES]
     var suit = player.get_node("BasicExosuit")
     for elbow in [suit.left_elbow_joint, suit.right_elbow_joint]:
         var previous = elbow.get_node_or_null("RangeWeapon")
         if previous:
             previous.queue_free()
             elbow.remove_child(previous)
-        if index >= 0 and not EQUIPMENT.WEAPONS[index].has("firearm"):
+        if index >= 0:
             kit.add_weapon(elbow, index, Vector3(0, -0.22, -0.12), 0.84)
 
 func update_attack():
-    var index = selection[Slot.WEAPON]
+    var index = selection[Slot.GLOVES]
     var frame = EQUIPMENT.SUITS[selection[Slot.SUIT]]
     player.attack_damage = base_damage + frame.damage
     player.attack_reach = base_reach
     player.attack_speed = base_tempo
-    if index >= 0 and not EQUIPMENT.WEAPONS[index].has("firearm"):
-        var weapon = EQUIPMENT.WEAPONS[index]
-        player.attack_damage += weapon.damage
-        player.attack_reach = weapon.reach
-        player.attack_speed *= weapon.tempo
+    if index >= 0:
+        var gloves = EQUIPMENT.GLOVES[index]
+        player.attack_damage += gloves.damage
+        player.attack_reach = gloves.reach
+        player.attack_speed *= gloves.tempo
 
 func loadout():
-    var weapon = selection[Slot.WEAPON]
-    return [
-        EQUIPMENT.SUITS[selection[Slot.SUIT]].name,
-        EQUIPMENT.WEAPONS[weapon].name if weapon >= 0 else "Без оружия",
-        EQUIPMENT.CHIPS[selection[Slot.CHIP]].profile.name
-    ]
+    var gloves = selection[Slot.GLOVES]
+    var firearm = selection[Slot.FIREARM]
+    return {
+        "suit": EQUIPMENT.SUITS[selection[Slot.SUIT]].name,
+        "gloves": EQUIPMENT.GLOVES[gloves].name if gloves >= 0 else "Без перчаток",
+        "firearm": EQUIPMENT.FIREARMS[firearm].name if firearm >= 0 else "Без оружия",
+        "chip": EQUIPMENT.CHIPS[selection[Slot.CHIP]].profile.name
+    }

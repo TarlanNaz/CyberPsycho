@@ -147,16 +147,15 @@ func run():
     var layout = room.dummy.translation == Vector3.ZERO
     for i in range(3):
         layout = layout and sample(slot.SUIT, i).point.z < -4.0 \
-                and sample(slot.WEAPON, i).point.x < -6.0 and sample(slot.CHIP, i).point.x > 6.0
+                and sample(slot.GLOVES, i).point.x < -6.0 and sample(slot.CHIP, i).point.x > 6.0
     var kinds = player.FIREARM.Kind
     var firearm_indices = {}
-    for i in range(room.EQUIPMENT.WEAPONS.size()):
-        var weapon = room.EQUIPMENT.WEAPONS[i]
-        if weapon.has("firearm"):
-            firearm_indices[weapon.firearm] = i
-            var model = room.get_node_or_null("Hall/Weapons/FirearmSample%d" % weapon.firearm)
-            layout = layout and sample(slot.WEAPON, i).point.x < -6.0 and model != null and visible_meshes(model) > 0
-    check(layout, "Оружие слева, костюмы сзади, чипы справа, манекен в центре")
+    for i in range(room.EQUIPMENT.FIREARMS.size()):
+        var firearm = room.EQUIPMENT.FIREARMS[i]
+        firearm_indices[firearm.firearm] = i
+        var model = room.get_node_or_null("Hall/Weapons/FirearmSample%d" % firearm.firearm)
+        layout = layout and sample(slot.FIREARM, i).point.x < -6.0 and model != null and visible_meshes(model) > 0
+    check(layout, "Перчатки и оружие слева, костюмы сзади, чипы справа, манекен в центре")
     if firearm_indices.size() != 3:
         check(false, "На столе должны лежать пистолет, ПП и дробовик")
         quit(failures)
@@ -180,29 +179,29 @@ func run():
     check(heavy_parts == boss_parts, "У тяжёлой рамы на полигоне и у босса одинаковый набор деталей")
 
     for i in range(3):
-        yield(equip(slot.WEAPON, i, i == 1), "completed")
+        yield(equip(slot.GLOVES, i, i == 1), "completed")
         var suit = player.get_node("BasicExosuit")
-        var weapon = room.EQUIPMENT.WEAPONS[i]
+        var gloves = room.EQUIPMENT.GLOVES[i]
         check(suit.right_elbow_joint.has_node("RangeWeapon") and suit.left_elbow_joint.has_node("RangeWeapon")
-                and player.attack_damage == 13.0 + weapon.damage and player.attack_reach == weapon.reach
-                and is_equal_approx(player.attack_speed, weapon.tempo), "Установлен модуль " + weapon.name)
+                and player.attack_damage == 13.0 + gloves.damage and player.attack_reach == gloves.reach
+                and is_equal_approx(player.attack_speed, gloves.tempo), "Установлен модуль " + gloves.name)
     yield(equip(slot.SUIT, 1), "completed")
     check(player.strength == 3.0 and player.attack_damage == 22.0
             and player.get_node("BasicExosuit").left_elbow_joint.has_node("RangeWeapon"), "Смена рамы сохраняет модуль без накопления характеристик")
-    yield(equip(slot.WEAPON, 2), "completed")
+    yield(equip(slot.GLOVES, 2), "completed")
     check(player.attack_damage == 10.0 and not player.get_node("BasicExosuit").left_elbow_joint.has_node("RangeWeapon"),
-            "Снятие оружия возвращает исходный удар")
+            "Снятие перчаток возвращает исходный удар")
     yield(create_timer(0.55), "timeout")
     yield(strike(2.66), "completed")
     check(room.dummy.hit_count == 0, "Вне дальности урон не засчитан")
     yield(create_timer(0.6), "timeout")
-    yield(equip(slot.WEAPON, 1), "completed")
+    yield(equip(slot.GLOVES, 1), "completed")
     yield(strike(2.66), "completed")
     check(room.dummy.hit_count == 1 and room.dummy.total_damage == 17.0 and hud.range_popup.visible,
             "Длинный ударник попадает с той же дистанции, число урона появляется над целью")
     yield(create_timer(0.7), "timeout")
     yield(equip(slot.SUIT, 2), "completed")
-    yield(equip(slot.WEAPON, 2), "completed")
+    yield(equip(slot.GLOVES, 2), "completed")
     yield(strike(1.7, true), "completed")
     check(room.dummy.hit_count == 2 and room.dummy.total_damage == 42.0 and "25" in hud.range_damage.text,
             "Удар касанием добавляет 25 урона и обновляет общий счёт")
@@ -226,11 +225,20 @@ func run():
         player.tick_implant(profile.recovery)
 
     var pistol_index = firearm_indices[kinds.PISTOL]
-    yield(equip(slot.WEAPON, pistol_index, true), "completed")
+    yield(equip(slot.FIREARM, pistol_index, true), "completed")
     var suit = player.get_node("BasicExosuit")
     check(player.firearm and player.firearm.rounds == 7 and hud.firearm_status.is_visible_in_tree()
-            and "7 / 7" in hud.firearm_status.text and not suit.right_elbow_joint.has_node("RangeWeapon"),
-            "На месте наручного модуля выбран пистолет, под сборкой показаны патроны")
+            and "7 / 7" in hud.firearm_status.text and "Таран" in hud.range_suit_and_gloves.text
+            and hud.range_firearm.text == "Пистолет", "Сборка показывает перчатки, пистолет и патроны")
+    var left_glove = suit.left_elbow_joint.get_node_or_null("RangeWeapon")
+    var right_glove = suit.right_elbow_joint.get_node_or_null("RangeWeapon")
+    check(room.selection[slot.GLOVES] == 2 and left_glove and right_glove
+            and visible_meshes(left_glove) > 0 and visible_meshes(right_glove) > 0
+            and player.attack_damage == 25.0 and player.attack_reach == 2.55
+            and is_equal_approx(player.attack_speed, 0.69), "Подбор пистолета сохраняет обе перчатки и их бонусы")
+    check(hud.firearm_status.get_global_rect().position.y >= hud.range_loadout_panel.get_global_rect().end.y,
+            "Счётчик патронов расположен под панелью сборки")
+    yield(screenshot("gloves-and-pistol"), "completed")
     var damage_before = room.dummy.total_damage
     yield(strike(5.0, true, 3), "completed")
     check(player.firearm and player.firearm.rounds == 6 and room.dummy.total_damage == damage_before + 30.0
@@ -244,17 +252,28 @@ func run():
     for _i in range(6):
         yield(strike(5.0, true), "completed")
     var dropped = player.discarded_firearm
-    check(not player.firearm and is_instance_valid(dropped) and room.selection[slot.WEAPON] == -1
+    check(not player.firearm and is_instance_valid(dropped) and room.selection[slot.FIREARM] == -1
             and not hud.firearm_status.visible and room.dummy.total_damage == damage_before + 210.0,
             "Седьмая пуля попадает, герой бросает пистолет, выбор оружия сбрасывается")
-    yield(equip(slot.WEAPON, pistol_index), "completed")
+    check(room.selection[slot.GLOVES] == 2 and "Таран" in hud.range_suit_and_gloves.text
+            and hud.range_firearm.text == "Без оружия" and suit.left_elbow_joint.get_node_or_null("RangeWeapon") == left_glove
+            and suit.right_elbow_joint.get_node_or_null("RangeWeapon") == right_glove,
+            "Выбрасывание пистолета сохраняет выбранную пару на обеих руках")
+    yield(strike(2.4, true, 55), "completed")
+    check(room.dummy.total_damage == damage_before + 235.0 and "25" in hud.range_damage.text,
+            "Первый рукопашный удар после выбрасывания наносит 25 урона с перчатками")
+    yield(equip(slot.FIREARM, pistol_index), "completed")
     check(player.firearm and player.firearm.rounds == 7 and not is_instance_valid(dropped),
             "У образца можно взять новый пистолет с семью патронами")
-    yield(equip(slot.WEAPON, pistol_index), "completed")
-    check(not player.firearm and room.selection[slot.WEAPON] == -1 and not hud.firearm_status.visible,
+    yield(equip(slot.GLOVES, 0), "completed")
+    check(player.firearm and player.firearm.rounds == 7 and room.selection[slot.GLOVES] == 0
+            and player.attack_damage == 17.0, "Смена перчаток сохраняет пистолет с патронами")
+    yield(equip(slot.FIREARM, pistol_index), "completed")
+    check(not player.firearm and room.selection[slot.FIREARM] == -1 and not hud.firearm_status.visible
+            and room.selection[slot.GLOVES] == 0 and player.attack_damage == 17.0,
             "Пистолет можно вернуть на стол до окончания патронов")
 
-    yield(equip(slot.WEAPON, firearm_indices[kinds.SMG]), "completed")
+    yield(equip(slot.FIREARM, firearm_indices[kinds.SMG]), "completed")
     check(player.firearm.kind == kinds.SMG and "12 / 12" in hud.firearm_status.text,
             "ПП выбран клавишей E, под сборкой показаны 12 патронов")
     damage_before = room.dummy.total_damage
@@ -270,9 +289,10 @@ func run():
     yield(equip(slot.SUIT, 0), "completed")
     check(player.firearm.kind == kinds.SMG and player.firearm.rounds == 9, "Смена рамы сохраняет ПП и остаток патронов")
     yield(strike(5.0, true, 2), "completed")
-    yield(equip(slot.WEAPON, firearm_indices[kinds.SHOTGUN], true), "completed")
-    check(player.firearm.kind == kinds.SHOTGUN and player.firearm.rounds == 4 and "4 / 4" in hud.firearm_status.text,
-            "Дробовик заменяет ПП")
+    yield(equip(slot.FIREARM, firearm_indices[kinds.SHOTGUN], true), "completed")
+    check(player.firearm.kind == kinds.SHOTGUN and player.firearm.rounds == 4 and "4 / 4" in hud.firearm_status.text
+            and room.selection[slot.GLOVES] == 0 and player.attack_damage == 13.0,
+            "Дробовик заменяет ПП, перчатки сохраняются")
     yield(create_timer(0.65), "timeout")
     check(player.firearm.rounds == 4 and player.shots_left == 0, "Очередь ПП не расходует патроны дробовика")
 
@@ -315,11 +335,11 @@ func run():
         covered = covered and abs(end.z - 1.1) < 0.01
     check(covered, "Все трассеры дроби заканчиваются на ближней грани укрытия")
     yield(frames(27), "completed")
-    check(not player.firearm and room.selection[slot.WEAPON] == -1 and not hud.firearm_status.visible
+    check(not player.firearm and room.selection[slot.FIREARM] == -1 and not hud.firearm_status.visible
             and room.dummy.total_damage == damage_before + 112.0,
             "Укрытие останавливает все дробины, после последнего патрона выбор сбрасывается")
     cover.queue_free()
-    yield(equip(slot.WEAPON, firearm_indices[kinds.SHOTGUN]), "completed")
+    yield(equip(slot.FIREARM, firearm_indices[kinds.SHOTGUN]), "completed")
     check(player.firearm and player.firearm.rounds == 4, "У стола повторно доступен полный дробовик")
 
     key(KEY_ESCAPE)
@@ -328,7 +348,7 @@ func run():
     hud.restart_level()
     yield(frames(), "completed")
     room = current_scene
-    check(not paused and room.selection == [1, -1, 1] and room.dummy.hit_count == 0 and not room.player.firearm,
+    check(not paused and room.selection == [1, -1, -1, 1] and room.dummy.hit_count == 0 and not room.player.firearm,
             "Повтор сбрасывает сборку, оружие и попадания")
     room.player.get_node("HUD").return_to_menu()
     yield(frames(), "completed")

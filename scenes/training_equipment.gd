@@ -12,13 +12,15 @@ const SUITS = [
     {"name": "Тяжёлый", "color": SUIT_MODEL.COLORS[SUIT_MODEL.Frame.HEAVY], "speed": 2.95, "strength": 4.0, "damage": 3.0,
             "detail": "Медленная ходьба · урон +3"}
 ]
-const WEAPONS = [
+const GLOVES = [
     {"name": "Накладки", "color": Color("f6c86e"), "reach": 2.30, "damage": 4.0, "tempo": 1.24,
             "detail": "+4 к урону · быстро · 2,3 м"},
     {"name": "Ударник", "color": Color("67dbc8"), "reach": 2.85, "damage": 7.0, "tempo": 0.92,
             "detail": "+7 к урону · 2,85 м"},
     {"name": "Таран", "color": Color("ef9764"), "reach": 2.55, "damage": 12.0, "tempo": 0.69,
-            "detail": "+12 к урону · медленно · 2,55 м"},
+            "detail": "+12 к урону · медленно · 2,55 м"}
+]
+const FIREARMS = [
     {"name": "Пистолет", "color": Color("e6eafb"), "firearm": FIREARM.Kind.PISTOL,
             "detail": "7 патронов · 30 урона за попадание"},
     {"name": "ПП", "color": FIREARM.SMG_ACCENT, "firearm": FIREARM.Kind.SMG,
@@ -55,7 +57,7 @@ func add_weapon(parent, index, point, size, rotation_x = 0.0):
     module.scale = Vector3.ONE * size
     module.rotation.x = rotation_x
     parent.add_child(module)
-    var accent = WEAPONS[index].color
+    var accent = GLOVES[index].color
     match index:
         0:
             geo.box(module, Vector3.ZERO, Vector3(0.37, 0.23, 0.25), DARK)

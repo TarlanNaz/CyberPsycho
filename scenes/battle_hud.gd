@@ -42,7 +42,8 @@ var range_total
 var range_popup
 var range_popup_left = 0.0
 var range_loadout_panel
-var range_suit_and_weapon
+var range_suit_and_gloves
+var range_firearm
 var range_chip
 var range_detail
 var lesson_panel
@@ -760,7 +761,7 @@ func build_range_display():
     player_label.hide()
     firearm_status.margin_left = -241
     firearm_status.margin_right = -62
-    firearm_status.margin_top = 94
+    firearm_status.margin_top = 110
     range_loadout_panel = PanelContainer.new()
     range_loadout_panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
     range_loadout_panel.add_stylebox_override("panel", MENU.box(Color("15232b"), Color("566e77")))
@@ -772,8 +773,11 @@ func build_range_display():
     var loadout_lines = VBoxContainer.new()
     loadout_lines.mouse_filter = Control.MOUSE_FILTER_IGNORE
     range_loadout_panel.add_child(loadout_lines)
-    range_suit_and_weapon = UI.label(loadout_lines, "", 16)
+    range_suit_and_gloves = UI.label(loadout_lines, "", 16)
+    range_firearm = UI.label(loadout_lines, "", 14)
     range_chip = UI.label(loadout_lines, "", 14, UI.MUTED)
+    for line in [range_suit_and_gloves, range_firearm, range_chip]:
+        line.align = Label.ALIGN_RIGHT
     training_range.connect("loadout_changed", self, "update_range_loadout")
     update_range_loadout()
 
@@ -794,10 +798,9 @@ func build_range_display():
 
 func update_range_loadout():
     var items = training_range.loadout()
-    range_suit_and_weapon.text = "%s  /  %s" % [items[0], items[1]]
-    range_chip.text = "Имплант  ·  " + items[2]
-    range_suit_and_weapon.align = Label.ALIGN_RIGHT
-    range_chip.align = Label.ALIGN_RIGHT
+    range_suit_and_gloves.text = "%s  /  %s" % [items.suit, items.gloves]
+    range_firearm.text = items.firearm
+    range_chip.text = "Имплант  ·  " + items.chip
 
 func update_range_interaction():
     var offer = training_range.interaction()

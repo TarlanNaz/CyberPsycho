@@ -171,6 +171,8 @@ func _physics_process(delta):
         return
     dash_time = max(0.0, dash_time - delta)
     dash_cooldown = max(0.0, dash_cooldown - delta)
+    if touch_controls.holding_attack:
+        start_attack()
     var keyboard_direction = Vector2(
         Input.get_action_strength("walk_right") - Input.get_action_strength("walk_left"),
         Input.get_action_strength("walk_back") - Input.get_action_strength("walk_forward")
@@ -350,6 +352,7 @@ func _notification(what):
     if what == MainLoop.NOTIFICATION_WM_FOCUS_OUT or what == NOTIFICATION_PAUSED:
         dash_time = 0.0
         shot_direction = Vector3.ZERO
+        shots_left = 0
         mouse_aim = false
         touch_aim = Vector2.ZERO
         waiting_for_neutral = true

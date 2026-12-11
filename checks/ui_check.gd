@@ -1,6 +1,7 @@
 extends SceneTree
 
 var failures = 0
+var melee_attacks = 0
 var player
 var hud
 var partner
@@ -107,6 +108,62 @@ func check_battle_layout(controls):
         press(hud.content, "Продолжить")
     yield(frame(), "completed")
 
+func count_melee_attack(_kind):
+    melee_attacks += 1
+
+func check_held_attack(controls):
+    player.connect("attack_started", self, "count_melee_attack")
+    var aim = controls.aim_center()
+    var edge = aim + Vector2.UP * controls.RADIUS
+    touch(0, controls.stick_center() + Vector2.LEFT * controls.RADIUS, true)
+    touch(1, aim, true)
+    drag(1, aim.linear_interpolate(edge, 0.6))
+    yield(create_timer(0.35), "timeout")
+    check(melee_attacks == 0, "Отклонение внутри кольца только прицеливается")
+    var start = player.global_transform.origin
+    drag(1, edge)
+    yield(frame(), "completed")
+    check(melee_attacks == 1, "У края удар начинается сразу")
+    yield(create_timer(1.05), "timeout")
+    check(melee_attacks == 2 and player.global_transform.origin.distance_to(start) > 0.5,
+            "Удержание повторяет удар после восстановления, а левый стик продолжает движение")
+    drag(1, aim)
+    yield(create_timer(1.05), "timeout")
+    touch(1, aim, false)
+    touch(0, controls.stick_center(), false)
+    check(melee_attacks == 2, "Возврат к центру и отпускание после серии не добавляют удар")
+
+    for kind in [player.FIREARM.Kind.PISTOL, player.FIREARM.Kind.SMG, player.FIREARM.Kind.SHOTGUN]:
+        player.equip_firearm(kind)
+        var profile = player.firearm.profile
+        touch(1, aim, true)
+        drag(1, edge)
+        yield(create_timer(profile.cooldown * 0.8), "timeout")
+        check(player.firearm.rounds == profile.capacity - profile.burst,
+                "Оружие %d сохраняет первый цикл и паузу" % kind)
+        yield(create_timer(profile.cooldown * 0.2 + 0.27), "timeout")
+        check(player.firearm.rounds == profile.capacity - profile.burst * 2,
+                "Оружие %d повторяет цикл при удержании" % kind)
+        hud.pause_battle()
+        check(not controls.holding_attack, "Пауза сбрасывает удержание оружия %d" % kind)
+        press(hud.content, "Продолжить")
+        touch(1, edge, false)
+        yield(create_timer(profile.cooldown + 0.1), "timeout")
+        check(player.firearm.rounds == profile.capacity - profile.burst * 2,
+                "Оружие %d не стреляет после паузы и отпускания" % kind)
+
+    player.equip_firearm(player.FIREARM.Kind.SMG)
+    touch(1, aim, true)
+    drag(1, edge)
+    yield(create_timer(0.06), "timeout")
+    check(player.firearm.rounds == 11 and player.shots_left == 2, "Пауза проверяется посреди очереди ПП")
+    hud.pause_battle()
+    press(hud.content, "Продолжить")
+    touch(1, edge, false)
+    yield(create_timer(0.5), "timeout")
+    check(player.firearm.rounds == 11, "Зажатая очередь не продолжается после паузы")
+    player.unequip_firearm()
+
 func walk(action):
     Input.action_press(action)
     yield(create_timer(0.42), "timeout")
@@ -157,7 +214,7 @@ func run():
     check(hud.step == 3 and player.attack_time >= 0.0, "Отпускание правого стика запускает удар")
     yield(create_timer(0.68), "timeout")
 
-    var dash_position = controls.stick_center() + Vector2.RIGHT * 56
+    var dash_position = controls.stick_center() + Vector2.RIGHT * controls.RADIUS
     touch(0, dash_position, true)
     touch(0, dash_position, false)
     yield(create_timer(0.08), "timeout")
@@ -290,6 +347,7 @@ func run():
     touch(1, controls.aim_center(), false)
     check(not paused and player.touch_aim == Vector2.ZERO and player.attack_time < 0,
             "Отпускание после паузы не вызывает удар")
+    yield(check_held_attack(controls), "completed")
     hud.pause_button.emit_signal("pressed")
     press(hud.content, "Начать заново")
     yield(frame(), "completed")

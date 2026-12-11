@@ -48,9 +48,12 @@ func apply_implant_profile(profile):
 
 func activate_time_stop():
     if not has_implant or get_tree().paused or $HUD.mode != "play":
-        return
-    if begin_time_stop(true) and (attack_time >= 0.0 or dash_time > 0.0):
+        return false
+    if not begin_time_stop(true):
+        return false
+    if attack_time >= 0.0 or dash_time > 0.0:
         time_stop_waiting = false
+    return true
 
 func _ready():
     ._ready()

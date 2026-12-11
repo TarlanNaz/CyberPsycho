@@ -1,0 +1,16 @@
+[gd_scene load_steps=4 format=2]
+
+[ext_resource path="res://scenes/bullet_tracer.gd" type="Script" id=1]
+
+[sub_resource type="SpatialMaterial" id=1]
+flags_unshaded = true
+albedo_color = Color( 1, 0.79, 0.32, 1 )
+
+[sub_resource type="CubeMesh" id=2]
+material = SubResource( 1 )
+size = Vector3( 0.075, 0.075, 1 )
+
+[node name="BulletTracer" type="MeshInstance"]
+cast_shadow = 0
+mesh = SubResource( 2 )
+script = ExtResource( 1 )

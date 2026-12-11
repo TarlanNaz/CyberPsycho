@@ -1,5 +1,7 @@
 extends SceneTree
 
+const BULLET_TRACER = preload("res://scenes/bullet_tracer.gd")
+
 var failures = 0
 var room
 var player
@@ -73,6 +75,13 @@ func visible_meshes(node):
     for child in node.get_children():
         count += visible_meshes(child)
     return count
+
+func bullet_tracers():
+    var tracers = []
+    for child in player.get_parent().get_children():
+        if child is BULLET_TRACER:
+            tracers.append(child)
+    return tracers
 
 func walk_to(action, axis, destination):
     Input.action_press(action)
@@ -223,9 +232,15 @@ func run():
             and "7 / 7" in hud.firearm_status.text and not suit.right_elbow_joint.has_node("RangeWeapon"),
             "На месте наручного модуля выбран пистолет, под сборкой показаны патроны")
     var damage_before = room.dummy.total_damage
-    yield(strike(5.0, true), "completed")
+    yield(strike(5.0, true, 3), "completed")
     check(player.firearm and player.firearm.rounds == 6 and room.dummy.total_damage == damage_before + 30.0
             and "30" in hud.range_damage.text, "Выстрел касанием наносит 30 урона вне дистанции кулаков")
+    var tracers = bullet_tracers()
+    check(tracers.size() == 1 and tracers[0].is_visible_in_tree()
+            and tracers[0].global_transform.origin.distance_to(tracers[0].start) > 0.1,
+            "Пистолет выпускает один видимый движущийся трассер")
+    yield(frames(27), "completed")
+    check(bullet_tracers().empty(), "После полёта трассер удаляется")
     for _i in range(6):
         yield(strike(5.0, true), "completed")
     var dropped = player.discarded_firearm
@@ -247,6 +262,7 @@ func run():
     yield(strike(5.0, true, 2), "completed")
     check(player.firearm.rounds == 11 and room.dummy.total_damage == damage_before + 12.0,
             "Первый выстрел ПП тратит один патрон")
+    check(bullet_tracers().size() == 1, "Первый выстрел ПП создаёт свой трассер")
     yield(strike(5.0, true), "completed")
     check(player.firearm.rounds == 9 and room.dummy.total_damage == damage_before + 36.0
             and room.dummy.hit_count == hits_before + 3 and "9 / 12" in hud.firearm_status.text,
@@ -271,14 +287,34 @@ func run():
             "Вблизи пять дробин считаются одним попаданием на 70 урона за один патрон")
     yield(strike(2.0, false, 45), "completed")
     check(player.firearm.rounds == 3, "Повторный ввод до восстановления дробовика не тратит патрон")
-    yield(strike(6.0, false, 49), "completed")
+    yield(strike(6.0, false, 5), "completed")
     check(player.firearm.rounds == 2 and room.dummy.total_damage == damage_before + 112.0,
             "С шести метров попадают три дробины и дают 42 урона")
-    yield(strike(7.72, false, 49), "completed")
+    tracers = bullet_tracers()
+    check(tracers.size() == 5 and tracers.front().heading.x - tracers.back().heading.x > 0.2,
+            "Дробовик выпускает пять видимых трассеров веером")
+    yield(screenshot("shotgun-tracers"), "completed")
+    yield(frames(44), "completed")
+    yield(strike(7.72, false, 3), "completed")
     check(player.firearm.rounds == 1 and room.dummy.total_damage == damage_before + 112.0,
             "Выстрел за пределами дальности тратит патрон без урона")
+    tracers = bullet_tracers()
+    var missed = tracers.size() == 5
+    var ray_origin = player.global_transform.origin + Vector3.UP * 1.2
+    for tracer in tracers:
+        var end = tracer.start + tracer.heading * tracer.distance
+        missed = missed and abs(end.distance_to(ray_origin) - player.firearm.profile.reach) < 0.01
+    check(missed, "При промахе трассеры долетают до предела дальности")
+    yield(frames(46), "completed")
     var cover = room.geo.solid(room, Vector3(0, 1, 1), Vector3(2, 2, 0.2), Color(1, 1, 1))
-    yield(strike(2.0, false), "completed")
+    yield(strike(4.0, false, 3), "completed")
+    tracers = bullet_tracers()
+    var covered = tracers.size() == 5
+    for tracer in tracers:
+        var end = tracer.start + tracer.heading * tracer.distance
+        covered = covered and abs(end.z - 1.1) < 0.01
+    check(covered, "Все трассеры дроби заканчиваются на ближней грани укрытия")
+    yield(frames(27), "completed")
     check(not player.firearm and room.selection[slot.WEAPON] == -1 and not hud.firearm_status.visible
             and room.dummy.total_damage == damage_before + 112.0,
             "Укрытие останавливает все дробины, после последнего патрона выбор сбрасывается")

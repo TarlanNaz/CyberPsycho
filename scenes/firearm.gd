@@ -1,6 +1,7 @@
 extends Spatial
 
 const GEOMETRY = preload("res://scenes/scene_geometry.gd")
+const BULLET_TRACER = preload("res://scenes/bullet_tracer.tscn")
 enum Kind { PISTOL, SMG, SHOTGUN }
 const PROFILES = [
     {"capacity": 7, "cooldown": 0.30, "reach": 36.0, "damage": 30.0, "burst": 1, "spread": [0]},
@@ -21,6 +22,7 @@ var rounds
 var flash_time = 0.0
 var flash
 var muzzle
+var muzzle_height = 0.08
 
 func _init(model = Kind.PISTOL):
     kind = model
@@ -46,7 +48,8 @@ func _ready():
             geo.box(self, Vector3(0, 0.03, -0.45), Vector3(0.20, 0.13, 0.27), SHOTGUN_ACCENT)
             geo.box(self, Vector3(0, 0.04, 0.20), Vector3(0.15, 0.16, 0.28), SHOTGUN_ACCENT)
             muzzle = -0.78
-    flash = geo.box(self, Vector3(0, 0.08, muzzle - 0.06),
+            muzzle_height = 0.13
+    flash = geo.box(self, Vector3(0, muzzle_height, muzzle - 0.06),
             Vector3(0.16, 0.16, 0.19), Color("ffe182"), false)
     flash.hide()
 
@@ -55,11 +58,18 @@ func fire(player, direction):
     flash_time = FLASH_DURATION
     flash.show()
     var origin = player.global_transform.origin + Vector3.UP * 1.2
+    var barrel_tip = to_global(Vector3(0, muzzle_height, muzzle))
     var space = get_world().direct_space_state
     var damage_by_target = {}
     for angle in profile.spread:
         var ray = direction.rotated(Vector3.UP, deg2rad(angle))
-        var hit = space.intersect_ray(origin, origin + ray * profile.reach, [player])
+        var ray_end = origin + ray * profile.reach
+        var hit = space.intersect_ray(origin, ray_end, [player])
+        var impact = hit.get("position", ray_end)
+        if (impact - barrel_tip).dot(ray) > 0.0:
+            var tracer = BULLET_TRACER.instance()
+            player.get_parent().add_child(tracer)
+            tracer.launch(barrel_tip, impact)
         var target = hit.get("collider")
         if target and target.has_method("receive_firearm_hit"):
             damage_by_target[target] = damage_by_target.get(target, 0.0) + profile.damage

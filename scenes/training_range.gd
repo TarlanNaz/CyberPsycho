@@ -226,6 +226,7 @@ func on_firearm_discarded():
 
 func refresh_loadout(slot):
     update_attack()
+    update_glove_visibility()
     for sample in samples:
         if sample.slot == slot:
             mark_sample(sample)
@@ -248,6 +249,13 @@ func fit_gloves():
             elbow.remove_child(previous)
         if index >= 0:
             kit.add_weapon(elbow, index, Vector3(0, -0.22, -0.12), 0.84)
+
+func update_glove_visibility():
+    var suit = player.get_node("BasicExosuit")
+    for elbow in [suit.left_elbow_joint, suit.right_elbow_joint]:
+        var glove = elbow.get_node_or_null("RangeWeapon")
+        if glove:
+            glove.visible = player.firearm == null
 
 func update_attack():
     var index = selection[Slot.GLOVES]

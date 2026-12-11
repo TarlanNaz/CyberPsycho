@@ -233,12 +233,12 @@ func run():
     var left_glove = suit.left_elbow_joint.get_node_or_null("RangeWeapon")
     var right_glove = suit.right_elbow_joint.get_node_or_null("RangeWeapon")
     check(room.selection[slot.GLOVES] == 2 and left_glove and right_glove
-            and visible_meshes(left_glove) > 0 and visible_meshes(right_glove) > 0
+            and visible_meshes(left_glove) == 0 and visible_meshes(right_glove) == 0
             and player.attack_damage == 25.0 and player.attack_reach == 2.55
-            and is_equal_approx(player.attack_speed, 0.69), "Подбор пистолета сохраняет обе перчатки и их бонусы")
+            and is_equal_approx(player.attack_speed, 0.69), "Пистолет скрывает модели обеих перчаток, бонусы сохраняются")
     check(hud.firearm_status.get_global_rect().position.y >= hud.range_loadout_panel.get_global_rect().end.y,
             "Счётчик патронов расположен под панелью сборки")
-    yield(screenshot("gloves-and-pistol"), "completed")
+    yield(screenshot("gloves-hidden"), "completed")
     var damage_before = room.dummy.total_damage
     yield(strike(5.0, true, 3), "completed")
     check(player.firearm and player.firearm.rounds == 6 and room.dummy.total_damage == damage_before + 30.0
@@ -257,8 +257,10 @@ func run():
             "Седьмая пуля попадает, герой бросает пистолет, выбор оружия сбрасывается")
     check(room.selection[slot.GLOVES] == 2 and "Таран" in hud.range_suit_and_gloves.text
             and hud.range_firearm.text == "Без оружия" and suit.left_elbow_joint.get_node_or_null("RangeWeapon") == left_glove
-            and suit.right_elbow_joint.get_node_or_null("RangeWeapon") == right_glove,
-            "Выбрасывание пистолета сохраняет выбранную пару на обеих руках")
+            and suit.right_elbow_joint.get_node_or_null("RangeWeapon") == right_glove
+            and visible_meshes(left_glove) > 0 and visible_meshes(right_glove) > 0,
+            "После выбрасывания пистолета выбранная пара снова видна на обеих руках")
+    yield(screenshot("gloves-visible"), "completed")
     yield(strike(2.4, true, 55), "completed")
     check(room.dummy.total_damage == damage_before + 235.0 and "25" in hud.range_damage.text,
             "Первый рукопашный удар после выбрасывания наносит 25 урона с перчатками")
@@ -266,12 +268,16 @@ func run():
     check(player.firearm and player.firearm.rounds == 7 and not is_instance_valid(dropped),
             "У образца можно взять новый пистолет с семью патронами")
     yield(equip(slot.GLOVES, 0), "completed")
+    left_glove = suit.left_elbow_joint.get_node("RangeWeapon")
+    right_glove = suit.right_elbow_joint.get_node("RangeWeapon")
     check(player.firearm and player.firearm.rounds == 7 and room.selection[slot.GLOVES] == 0
-            and player.attack_damage == 17.0, "Смена перчаток сохраняет пистолет с патронами")
+            and player.attack_damage == 17.0 and visible_meshes(left_glove) == 0 and visible_meshes(right_glove) == 0,
+            "Смена перчаток сохраняет пистолет с патронами и скрывает новую пару")
     yield(equip(slot.FIREARM, pistol_index), "completed")
     check(not player.firearm and room.selection[slot.FIREARM] == -1 and not hud.firearm_status.visible
-            and room.selection[slot.GLOVES] == 0 and player.attack_damage == 17.0,
-            "Пистолет можно вернуть на стол до окончания патронов")
+            and room.selection[slot.GLOVES] == 0 and player.attack_damage == 17.0
+            and visible_meshes(left_glove) > 0 and visible_meshes(right_glove) > 0,
+            "После возврата пистолета на стол новая пара снова видна")
 
     yield(equip(slot.FIREARM, firearm_indices[kinds.SMG]), "completed")
     check(player.firearm.kind == kinds.SMG and "12 / 12" in hud.firearm_status.text,
@@ -287,11 +293,17 @@ func run():
             and room.dummy.hit_count == hits_before + 3 and "9 / 12" in hud.firearm_status.text,
             "ПП завершает одну очередь из трёх, повторный ввод во время очереди отклонён")
     yield(equip(slot.SUIT, 0), "completed")
-    check(player.firearm.kind == kinds.SMG and player.firearm.rounds == 9, "Смена рамы сохраняет ПП и остаток патронов")
+    suit = player.get_node("BasicExosuit")
+    left_glove = suit.left_elbow_joint.get_node("RangeWeapon")
+    right_glove = suit.right_elbow_joint.get_node("RangeWeapon")
+    check(player.firearm.kind == kinds.SMG and player.firearm.rounds == 9
+            and visible_meshes(left_glove) == 0 and visible_meshes(right_glove) == 0,
+            "Смена рамы сохраняет ПП, патроны и состояние перчаток")
     yield(strike(5.0, true, 2), "completed")
     yield(equip(slot.FIREARM, firearm_indices[kinds.SHOTGUN], true), "completed")
     check(player.firearm.kind == kinds.SHOTGUN and player.firearm.rounds == 4 and "4 / 4" in hud.firearm_status.text
-            and room.selection[slot.GLOVES] == 0 and player.attack_damage == 13.0,
+            and room.selection[slot.GLOVES] == 0 and player.attack_damage == 13.0
+            and visible_meshes(left_glove) == 0 and visible_meshes(right_glove) == 0,
             "Дробовик заменяет ПП, перчатки сохраняются")
     yield(create_timer(0.65), "timeout")
     check(player.firearm.rounds == 4 and player.shots_left == 0, "Очередь ПП не расходует патроны дробовика")
@@ -336,6 +348,7 @@ func run():
     check(covered, "Все трассеры дроби заканчиваются на ближней грани укрытия")
     yield(frames(27), "completed")
     check(not player.firearm and room.selection[slot.FIREARM] == -1 and not hud.firearm_status.visible
+            and visible_meshes(left_glove) > 0 and visible_meshes(right_glove) > 0
             and room.dummy.total_damage == damage_before + 112.0,
             "Укрытие останавливает все дробины, после последнего патрона выбор сбрасывается")
     cover.queue_free()

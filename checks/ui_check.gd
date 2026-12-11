@@ -61,6 +61,43 @@ func drag(index, position):
     event.position = window_position(position)
     Input.parse_input_event(event)
 
+func check_battle_layout(controls):
+    var camera = player.camera
+    var basis = camera.global_transform.basis
+    var point = camera.global_transform.origin - basis.z * 10.0
+    var center = window_position(camera.unproject_position(point))
+    var right = window_position(camera.unproject_position(point + basis.x))
+    var up = window_position(camera.unproject_position(point + basis.y))
+    check(abs(center.distance_to(right) - center.distance_to(up)) < 0.1,
+            "Одинаковый масштаб 3D по горизонтали и вертикали")
+
+    var area = get_root().get_visible_rect()
+    if OS.has_feature("Sailfish"):
+        check(window_position(area.position).distance_to(Vector2.ZERO) < 1.0
+                and window_position(area.end).distance_to(OS.window_size) < 1.0,
+                "Игровой кадр на Sailfish заполняет окно без полей")
+    var pause_rect = hud.pause_button.get_global_rect()
+    var stick_extent = Vector2.ONE * controls.RADIUS
+    var move_rect = Rect2(controls.stick_center() - stick_extent, stick_extent * 2.0)
+    var look_rect = Rect2(controls.aim_center() - stick_extent, stick_extent * 2.0)
+    check(area.encloses(pause_rect) and area.encloses(move_rect) and area.encloses(look_rect)
+            and abs(pause_rect.get_center().x - area.get_center().x) < 1.0,
+            "Пауза по центру, оба стика целиком в видимом кадре")
+
+    var outside = Vector2(pause_rect.position.x - 3.0, pause_rect.get_center().y)
+    touch(0, outside, true)
+    touch(0, outside, false)
+    yield(frame(), "completed")
+    check(hud.mode == "play", "Касание рядом с кнопкой не открывает паузу")
+    var inside = pause_rect.position + Vector2(3.0, pause_rect.size.y * 0.5)
+    touch(0, inside, true)
+    touch(0, inside, false)
+    yield(frame(), "completed")
+    check(paused and hud.mode == "pause", "Касание внутри видимой кнопки открывает паузу")
+    if paused:
+        press(hud.content, "Продолжить")
+    yield(frame(), "completed")
+
 func walk(action):
     Input.action_press(action)
     yield(create_timer(0.42), "timeout")
@@ -198,6 +235,7 @@ func run():
     current_hud("Player/HUD")
     controls = player.get_node("HUD/TouchControls")
     check(hud.training.is_guided() and hud.step == 0, "С карточки парковки открывается та же тренировка")
+    yield(check_battle_layout(controls), "completed")
     yield(screenshot("lesson"), "completed")
     for direction in hud.MOVE_DIRECTIONS:
         var target = controls.stick_center() + direction * 60

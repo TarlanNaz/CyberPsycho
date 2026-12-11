@@ -72,15 +72,15 @@ func build_interface():
     opponent_label = UI.label($BossVitals, "ПРОТИВНИК / ЭКЗОКОСТЮМ", 13, UI.MUTED)
     player_label = UI.label($PlayerVitals, "ПИЛОТ / БЕЗ КОСТЮМА", 13, UI.MUTED)
     player_label.set_anchors_and_margins_preset(Control.PRESET_TOP_RIGHT)
-    pause_button = UI.button($TouchControls, "", self, "pause_battle")
+    pause_button = UI.button(self, "", self, "pause_battle")
     pause_button.set_script(preload("res://scenes/pause_icon.gd"))
     pause_button.hint_tooltip = "Пауза"
     pause_button.set_anchors_and_margins_preset(Control.PRESET_CENTER_TOP)
-    pause_button.rect_position.y = 20
     pause_button.rect_min_size.x = 64
-    # Кнопка паузы остаётся видимой и на ПК, где стики скрыты.
-    $TouchControls.remove_child(pause_button)
-    add_child(pause_button)
+    pause_button.margin_left = -32
+    pause_button.margin_right = 32
+    pause_button.margin_top = 20
+    pause_button.margin_bottom = 72
     implant_button = UI.button($PlayerVitals, "", player, "activate_time_stop")
     implant_button.set_script(preload("res://scenes/time_stop_icon.gd"))
     implant_button.hint_tooltip = "Остановка времени (Q)"

@@ -23,10 +23,21 @@ func _draw():
     elif active:
         color = Color("f6d478")
 
-    draw_arc(center, 14, -PI * 0.5, PI * 1.5, 32, color, 2.0, true)
-    for x in [-3, 3]:
-        draw_line(center + Vector2(x, -5), center + Vector2(x, 5), color, 2.5, true)
-
     if recovering:
-        var y = lerp(4.0, rect_size.y - 4.0, recovery_progress)
-        draw_line(Vector2(4, y), Vector2(rect_size.x - 4, y), Color("d6e0e6"), 2.0, true)
+        var start_angle = -PI * 0.5
+        draw_arc(center, 23, start_angle, start_angle + TAU, 48, Color("42535e"), 2.0, true)
+        if recovery_progress > 0.0:
+            draw_arc(center, 23, start_angle, start_angle + TAU * recovery_progress, 48,
+                    Color("d6e0e6"), 2.0, true)
+
+    draw_arc(center, 15, deg2rad(10), deg2rad(257), 32, color, 2.5, true)
+    draw_polyline(PoolVector2Array([
+        center + Vector2(0, -8), center, center + Vector2(6, 4)
+    ]), color, 2.5, true)
+
+    # Вспышка занимает разрыв в циферблате.
+    draw_set_transform(center + Vector2(10, -10), 0.0, Vector2.ONE)
+    draw_colored_polygon(PoolVector2Array([
+        Vector2(0, -10), Vector2(2.5, -2.5), Vector2(10, 0), Vector2(2.5, 2.5),
+        Vector2(0, 10), Vector2(-2.5, 2.5), Vector2(-10, 0), Vector2(-2.5, -2.5)
+    ]), color)

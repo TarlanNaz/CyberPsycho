@@ -18,8 +18,11 @@ func run():
     player.animate_combat()
     var aim_survives_stance = player.get_node("Pilot").global_transform.basis.z.normalized().dot(Vector3.LEFT) > 0.99
     var icon = hud.implant_button
-    var bar = hud.get_node("PlayerVitals/Bar")
-    var icon_under_health = icon.rect_global_position.y >= bar.rect_global_position.y + bar.rect_size.y
+    var controls = player.touch_controls
+    var icon_rect = icon.get_global_rect()
+    var icon_by_attack = get_root().get_visible_rect().encloses(icon_rect) \
+            and is_equal_approx(icon_rect.get_center().y, controls.aim_center().y) \
+            and icon_rect.end.x < controls.aim_center().x - controls.RADIUS
     var starts_ready = not icon.recovering and not icon.active
     icon.emit_signal("pressed")
     var opponent_origin = hud.opponent.global_transform.origin
@@ -28,7 +31,7 @@ func run():
     for _i in range(25):
         yield(self, "physics_frame")
     Input.action_release("walk_right")
-    var ok = aim_survives_stance and icon_under_health and starts_ready and icon.active and player.time_stop_left > 0 and hud.opponent.global_transform.origin == opponent_origin and player.global_transform.origin.distance_to(origin) > 0.2
+    var ok = aim_survives_stance and icon_by_attack and starts_ready and icon.active and player.time_stop_left > 0 and hud.opponent.global_transform.origin == opponent_origin and player.global_transform.origin.distance_to(origin) > 0.2
     ok = ok and hud.time_stop_filter.visible
     hud.pause_battle()
     var remaining = player.time_stop_left

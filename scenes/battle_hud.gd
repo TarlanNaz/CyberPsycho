@@ -6,6 +6,9 @@ const MENU_PHOTO = preload("res://scenes/menu_photo.gd")
 const PARKING_PHOTO = preload("res://assets/menu/arena.png")
 const PARKING_DIALOGUE = preload("res://scenes/parking_dialogue.gd")
 const TRAINING = preload("res://scenes/enemy_training.gd")
+const TOUCH = preload("res://scenes/touch_controls.gd")
+const IMPLANT_BUTTON_SIZE = 56.0
+const IMPLANT_BUTTON_GAP = 12.0
 const SPARRING_STEP = 7
 const IMPLANTS = preload("res://scenes/implant_profiles.gd")
 const PARKING_NOTE = "Лера: «Я полезла помочь бойцу после гонга. Артём снова включил его раму с пульта. Меня задело. Я скопировала журнал, а теперь меня заперли. Жду тебя в четвёртой»."
@@ -81,15 +84,15 @@ func build_interface():
     # Кнопка паузы остаётся видимой и на ПК, где стики скрыты.
     $TouchControls.remove_child(pause_button)
     add_child(pause_button)
-    implant_button = UI.button($PlayerVitals, "", player, "activate_time_stop")
+    implant_button = UI.button(self, "", player, "activate_time_stop")
     implant_button.set_script(preload("res://scenes/time_stop_icon.gd"))
     implant_button.hint_tooltip = "Остановка времени (Q)"
     implant_button.focus_mode = Control.FOCUS_NONE
-    implant_button.set_anchors_and_margins_preset(Control.PRESET_TOP_RIGHT)
-    implant_button.margin_left = -52
-    implant_button.margin_right = 0
-    implant_button.margin_top = 56
-    implant_button.margin_bottom = 108
+    implant_button.set_anchors_and_margins_preset(Control.PRESET_BOTTOM_RIGHT)
+    implant_button.margin_right = -TOUCH.INSET - 2.0 * TOUCH.RADIUS - IMPLANT_BUTTON_GAP
+    implant_button.margin_left = implant_button.margin_right - IMPLANT_BUTTON_SIZE
+    implant_button.margin_top = -TOUCH.INSET - TOUCH.RADIUS - IMPLANT_BUTTON_SIZE * 0.5
+    implant_button.margin_bottom = implant_button.margin_top + IMPLANT_BUTTON_SIZE
     firearm_status = UI.label($PlayerVitals, "", 16, UI.GOLD)
     firearm_status.set_anchors_and_margins_preset(Control.PRESET_TOP_RIGHT)
     firearm_status.margin_left = -164
@@ -542,6 +545,12 @@ func _input(event):
         last_device_mobile = mobile
         if step >= 0:
             update_lesson()
+    if implant_button.visible and event is InputEventScreenTouch and event.pressed \
+            and implant_button.get_global_rect().has_point(event.position):
+        $TouchControls.show()
+        player.activate_time_stop()
+        get_tree().set_input_as_handled()
+        return
     if mode == "play" and player.has_implant and event is InputEventKey and event.pressed and not event.echo \
             and (event.scancode == KEY_Q or event.physical_scancode == KEY_Q):
         player.activate_time_stop()
@@ -724,8 +733,6 @@ func build_range_display():
 
     $PlayerVitals/Bar.hide()
     player_label.hide()
-    implant_button.margin_top = 82
-    implant_button.margin_bottom = 134
     firearm_status.margin_left = -241
     firearm_status.margin_right = -62
     firearm_status.margin_top = 94

@@ -61,6 +61,15 @@ func drag(index, position):
     event.position = window_position(position)
     Input.parse_input_event(event)
 
+func press_q():
+    var event = InputEventKey.new()
+    event.physical_scancode = KEY_Q
+    event.pressed = true
+    Input.parse_input_event(event)
+    event = InputEventKey.new()
+    event.physical_scancode = KEY_Q
+    Input.parse_input_event(event)
+
 func check_battle_layout(controls):
     var camera = player.camera
     var basis = camera.global_transform.basis
@@ -116,6 +125,10 @@ func run():
     current_hud("Player/HUD")
     check(not paused and partner == hud.training.opponent and partner.is_physics_processing() and partner.target == null
             and not is_instance_valid(hud.boss), "На отдельной арене партнёр ждёт до урока блока")
+    press_q()
+    yield(frame(), "completed")
+    check(not hud.implant_button.visible and player.time_stop_owner() == null,
+            "До урока кнопка импланта скрыта и Q не останавливает время")
 
     yield(self, "physics_frame")
     yield(self, "physics_frame")
@@ -171,8 +184,27 @@ func run():
     yield(frame(), "completed")
     check(hud.step == 6 and player.attack_kind == 3, "После блока правый стик запускает контратаку")
     yield(create_timer(0.7), "timeout")
+    check(hud.step == hud.TIME_STOP_STEP and hud.implant_button.visible and partner.target == null
+            and "круга атаки" in hud.lesson_hint.text, "После контратаки урок указывает кнопку рядом с кругом атаки")
+    yield(screenshot("implant-lesson"), "completed")
+    yield(create_timer(0.35), "timeout")
+    check(hud.step == hud.TIME_STOP_STEP and player.time_stop_owner() == null,
+            "Урок ждёт активации игроком")
+    var implant_position = hud.implant_button.get_global_rect().get_center()
+    touch(0, controls.stick_center() + Vector2.UP * 30, true)
+    touch(1, implant_position, true)
+    touch(1, implant_position, false)
+    yield(frame(), "completed")
+    check(hud.step == hud.TIME_STOP_ACTIVE_STEP and player.time_stop_owner() == player
+            and hud.time_stop_filter.visible, "Касание кнопки включает остановку времени")
+    check(controls.move_finger == 0 and controls.look_finger == -1 and player.attack_time < 0.0,
+            "Касание импланта оставляет левый стик активным и не вызывает удар")
+    touch(0, controls.stick_center(), false)
+    yield(create_timer(player.time_stop_duration + 0.1), "timeout")
     check(hud.step == hud.SPARRING_STEP and not paused and partner.health == 24.0,
-            "После контратаки начинается короткий бой с тем же партнёром")
+            "После остановки времени начинается короткий бой с тем же партнёром")
+    check(partner.target == player and player.recovery_left > 0.0 and hud.implant_button.recovering,
+            "Партнёр возвращается в бой, пока имплант восстанавливается")
     for _tick in range(900):
         if hud.finished:
             break
@@ -278,6 +310,9 @@ func run():
     yield(frame(), "completed")
     current_hud("Player/HUD")
     check(hud.step == -1 and hud.training.opponent_index == 2, "Свободный поединок запускается с выбранным соперником")
+    press_q()
+    yield(frame(), "completed")
+    check(hud.implant_button.visible and player.time_stop_owner() == player, "В свободном поединке Q активирует имплант")
     hud.pause_button.emit_signal("pressed")
     press(hud.content, "Начать заново")
     yield(frame(), "completed")

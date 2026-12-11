@@ -9,7 +9,9 @@ const TRAINING = preload("res://scenes/enemy_training.gd")
 const TOUCH = preload("res://scenes/touch_controls.gd")
 const IMPLANT_BUTTON_SIZE = 56.0
 const IMPLANT_BUTTON_GAP = 12.0
-const SPARRING_STEP = 7
+const TIME_STOP_STEP = 7
+const TIME_STOP_ACTIVE_STEP = 8
+const SPARRING_STEP = 9
 const IMPLANTS = preload("res://scenes/implant_profiles.gd")
 const PARKING_NOTE = "Лера: «Я полезла помочь бойцу после гонга. Артём снова включил его раму с пульта. Меня задело. Я скопировала журнал, а теперь меня заперли. Жду тебя в четвёртой»."
 const HOUSE_NOTE = "Лера: «Я в квартире № 4, на втором. Ключ у охранника здесь, со мной. В моей мастерской этажом выше есть рама. Ею ты выбьешь дверь»."
@@ -84,7 +86,7 @@ func build_interface():
     # Кнопка паузы остаётся видимой и на ПК, где стики скрыты.
     $TouchControls.remove_child(pause_button)
     add_child(pause_button)
-    implant_button = UI.button(self, "", player, "activate_time_stop")
+    implant_button = UI.button(self, "", self, "request_time_stop")
     implant_button.set_script(preload("res://scenes/time_stop_icon.gd"))
     implant_button.hint_tooltip = "Остановка времени (Q)"
     implant_button.focus_mode = Control.FOCUS_NONE
@@ -404,7 +406,7 @@ func resume_world():
     overlay.hide()
     reset_input()
     get_tree().paused = false
-    implant_button.visible = player.has_implant
+    update_implant_button_visibility()
     update_firearm_status()
     pause_button.show()
     $PlayerVitals.show()
@@ -548,12 +550,12 @@ func _input(event):
     if implant_button.visible and event is InputEventScreenTouch and event.pressed \
             and implant_button.get_global_rect().has_point(event.position):
         $TouchControls.show()
-        player.activate_time_stop()
+        request_time_stop()
         get_tree().set_input_as_handled()
         return
-    if mode == "play" and player.has_implant and event is InputEventKey and event.pressed and not event.echo \
+    if implant_button.visible and event is InputEventKey and event.pressed and not event.echo \
             and (event.scancode == KEY_Q or event.physical_scancode == KEY_Q):
-        player.activate_time_stop()
+        request_time_stop()
         get_tree().set_input_as_handled()
     if interaction_button.visible:
         var action_key = event is InputEventKey and event.pressed and not event.echo \
@@ -607,6 +609,15 @@ func _process(delta):
         advance_lesson()
     elif step == 6 and player.attack_time < 0.0:
         advance_lesson()
+    elif step == TIME_STOP_ACTIVE_STEP and player.time_stop_left <= 0.0:
+        advance_lesson()
+
+func update_implant_button_visibility():
+    implant_button.visible = player.has_implant and (step < 0 or step >= TIME_STOP_STEP)
+
+func request_time_stop():
+    if implant_button.visible and player.activate_time_stop() and step == TIME_STOP_STEP:
+        advance_lesson()
 
 func update_implant_display():
     var status = ""
@@ -641,19 +652,33 @@ func advance_lesson():
     turn_origin = player.get_node("Pilot").facing_yaw
     if step == 4:
         opponent.target = player
+    elif step == TIME_STOP_STEP:
+        opponent.target = null
+        update_implant_button_visibility()
     elif step == SPARRING_STEP:
+        opponent.target = player
         opponent.health_floor = 0.0
         opponent.health = opponent.max_health
         opponent.emit_signal("health_changed", opponent.health, opponent.max_health)
     update_lesson()
 
 func update_lesson():
+    if step == TIME_STOP_STEP or step == TIME_STOP_ACTIVE_STEP:
+        lesson_title.text = "ТРЕНИРОВКА  /  ИМПЛАНТ"
+        if step == TIME_STOP_STEP:
+            lesson_quote.text = "«Имплант на миг останавливает время. Ты сможешь двигаться и атаковать.»"
+            lesson_hint.text = "Коснись иконки слева от круга атаки." if mobile else "Нажми Q или щёлкни по иконке внизу справа."
+        else:
+            lesson_quote.text = "«Я замер. Попробуй сдвинуться или ударить, пока время стоит.»"
+            lesson_hint.text = "Когда время пойдёт, иконка посереет на время восстановления."
+        return
     var titles = ["ДВИЖЕНИЕ", "НАПРАВЛЕНИЕ", "УДАР", "РЫВОК", "БЛОК", "КОНТРАТАКА", "КОНТРАТАКА", "СПАРРИНГ"]
     var quotes = ["«Начнём с движения.»", "«Развернись в другую сторону.»", "«Попробуй удар. Пока можно в воздух.»", "«Теперь резко смени позицию.»", "«Я иду. Смотри на меня и встреть удар защитой.»", "«Выдержал? Теперь отвечай сразу после блока!»", "«Хороший ответ!»", "«А теперь короткий бой. Попробуй меня победить!»"]
     var hints = ["", "Потяни пальцем справа, чтобы развернуть бойца.", "Отпусти правый палец для удара.", "Дважды отклони левый стик в одну сторону, возвращая в центр.", "Повернись к сопернику и не атакуй. Блок сработает автоматически.", "Прими удар в блок, затем сразу отпусти правый палец для ответа.", "", "Победи спарринг-партнёра."] if mobile else ["", "Переведи курсор в сторону — боец повернётся за ним.", "Нажми левую кнопку мыши. Можно ударить в воздух.", "Дважды быстро нажми одно направление, отпуская между нажатиями.", "Наведи курсор на соперника и не атакуй. Блок сработает автоматически.", "Прими удар в блок и сразу нажми левую кнопку мыши.", "", "Победи спарринг-партнёра."]
-    lesson_title.text = "ТРЕНИРОВКА  /  %s" % titles[step]
-    lesson_quote.text = quotes[step]
-    lesson_hint.text = hints[step]
+    var lesson_index = 7 if step == SPARRING_STEP else step
+    lesson_title.text = "ТРЕНИРОВКА  /  %s" % titles[lesson_index]
+    lesson_quote.text = quotes[lesson_index]
+    lesson_hint.text = hints[lesson_index]
     if step == 0:
         var names = ["влево", "вправо", "вверх", "вниз"]
         var keys = ["A", "D", "W", "S"]

@@ -270,6 +270,8 @@ func show_menu(focused = "Начать"):
     MENU.button(column, "Начать", self, "show_levels", true)
     MENU.button(column, "Управление", self, "show_help")
     MENU.button(column, "Кастомизация", self, "show_customization")
+    if get_tree().current_scene.has_method("flip_display"):
+        MENU.button(column, "Повернуть экран на 180°", self, "flip_display")
     MENU.exit_button(column, self, "quit_game")
     for button in column.get_children():
         if button.text == focused:
@@ -327,13 +329,13 @@ func show_training():
 func open_training_range():
     reset_input()
     get_tree().paused = false
-    get_tree().change_scene("res://scenes/training_range.tscn")
+    change_level("res://scenes/training_range.tscn")
 
 func open_training(index):
     reset_input()
     get_tree().set_meta(TRAINING.SELECTION, index)
     get_tree().paused = false
-    get_tree().change_scene("res://scenes/enemy_training.tscn")
+    change_level("res://scenes/enemy_training.tscn")
 
 func show_level(number):
     mode = "level"
@@ -448,7 +450,7 @@ func open_parking():
     get_tree().set_meta("parking_start", true)
     get_tree().paused = false
     clear_hit_effects()
-    get_tree().change_scene("res://scenes/arena.tscn")
+    change_level("res://scenes/arena.tscn")
 
 func pause_battle():
     if mode != "play" or finished:
@@ -466,6 +468,8 @@ func pause_battle():
         show_mission_note()
     UI.button(content, "Продолжить", self, "continue_battle", true).grab_focus()
     UI.button(content, "Управление", self, "show_help")
+    if get_tree().current_scene.has_method("flip_display"):
+        UI.button(content, "Повернуть экран на 180°", self, "flip_display")
     if step >= 0:
         UI.button(content, "Пропустить обучение", self, "open_parking")
     UI.button(content, "Начать заново", self, "restart_level")
@@ -514,7 +518,7 @@ func return_to_menu():
     if house or training or training_range:
         get_tree().paused = false
         clear_hit_effects()
-        get_tree().change_scene("res://scenes/arena.tscn")
+        change_level("res://scenes/arena.tscn")
         return
     # Пересоздание уровня также сбрасывает здоровье, ИИ и этап обучения.
     retry()
@@ -533,7 +537,22 @@ func restart_level():
 func retry():
     get_tree().paused = false
     clear_hit_effects()
-    get_tree().reload_current_scene()
+    var scene = get_tree().current_scene
+    if scene.has_method("reload_level"):
+        scene.reload_level()
+    else:
+        get_tree().reload_current_scene()
+
+func change_level(path: String) -> void:
+    var scene = get_tree().current_scene
+    if scene.has_method("change_level"):
+        scene.change_level(path)
+    else:
+        get_tree().change_scene(path)
+
+func flip_display() -> void:
+    reset_input()
+    get_tree().current_scene.flip_display()
 
 func clear_hit_effects():
     for effect in get_tree().get_nodes_in_group("hit_effects"):
@@ -879,4 +898,4 @@ func _notification(what):
 func open_house():
     reset_input()
     get_tree().paused = false
-    get_tree().change_scene("res://scenes/tenement.tscn")
+    change_level("res://scenes/tenement.tscn")

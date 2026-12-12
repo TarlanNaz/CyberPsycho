@@ -189,7 +189,10 @@ func _physics_process(delta):
     if touch_aim.length() > 0.2:
         facing = touch_aim
     if mouse_aim:
-        aim_at_screen(get_viewport().get_mouse_position())
+        var viewport = get_viewport()
+        var surface = viewport.get_parent()
+        var cursor = surface.get_local_mouse_position() if surface is ViewportContainer else viewport.get_mouse_position()
+        aim_at_screen(cursor)
     elif facing != Vector2.ZERO and attack_time < 0.0 and hit_time <= 0.0 and stun_time <= 0.0:
         $Pilot.facing_yaw = lerp_angle($Pilot.facing_yaw, atan2(-facing.x, -facing.y),
                 min(12.0 * delta, 1.0))

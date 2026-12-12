@@ -1,6 +1,6 @@
 Name: io.github.tarlannaz.cyberpsycho
 Version: 1.0.0
-Release: 1
+Release: 2
 Summary: CyberPsycho game prototype
 Group: Amusements/Games
 License: Proprietary

@@ -6,6 +6,12 @@ Name[ru]=CyberPsycho
 Icon=io.github.tarlannaz.cyberpsycho
 Exec=/usr/bin/io.github.tarlannaz.cyberpsycho --main-pack /usr/share/io.github.tarlannaz.cyberpsycho/cyberpsycho.pck
 
+[X-Aurora-Application]
+Orientation=LandscapeMask
+
+[X-Aurora-Capabilities]
+OrientationBehavior=Lazy
+
 [X-Application]
 OrganizationName=io.github.tarlannaz
 ApplicationName=cyberpsycho

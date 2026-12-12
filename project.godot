@@ -16,6 +16,8 @@ run/main_scene="res://scenes/arena.tscn"
 [display]
 
 window/size/width=960
+; В RPM Аврора поворачивает окно и касания. "portrait" отключает поворот и обмен осей в SDL-порте.
+window/handheld/orientation.aurora_compositor="portrait"
 window/stretch/mode="2d"
 window/stretch/aspect="keep"
 window/stretch/aspect.Sailfish="expand"

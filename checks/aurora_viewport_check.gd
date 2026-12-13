@@ -55,6 +55,11 @@ func _run():
     _check(is_equal_approx(surface.rect_rotation, base_rotation), "Кадр ориентирован по форме окна")
     _check(is_equal_approx(transform.x.length(), transform.y.length()), "У обеих осей одинаковый масштаб")
     _check(transform.xform(viewport.size * 0.5).distance_to(screen * 0.5) < 1.0, "Кадр центрирован")
+    var displayed_frame = transform.xform(Rect2(Vector2.ZERO, viewport.size))
+    _check(Rect2(Vector2.ZERO, screen).grow(1.0).encloses(displayed_frame),
+            "Кадр целиком помещается в доступной области")
+    _check(displayed_frame.grow(1.0).encloses(Rect2(Vector2.ZERO, screen)),
+            "Альбомный кадр заполняет окно с точностью до одного пикселя")
 
     var hud = host.level.get_node("PlayerStart/Player/HUD")
     _tap(_button(hud.content, "Повернуть экран на 180°"))

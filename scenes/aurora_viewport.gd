@@ -42,7 +42,8 @@ func _replace_level() -> void:
     game_viewport.add_child(level)
 
 func _fit_game() -> void:
-    var screen_size = get_viewport().get_visible_rect().size
+    var screen_rect = get_viewport().get_visible_rect()
+    var screen_size = screen_rect.size
     if screen_size.x <= 0.0 or screen_size.y <= 0.0:
         return
     var portrait = screen_size.y > screen_size.x
@@ -53,6 +54,6 @@ func _fit_game() -> void:
 
     game_surface.rect_size = render_size
     game_surface.rect_pivot_offset = render_size * 0.5
-    game_surface.rect_position = (screen_size - render_size) * 0.5
+    game_surface.rect_position = screen_rect.get_center() - render_size * 0.5
     game_surface.rect_scale = Vector2.ONE * output_scale
     game_surface.rect_rotation = (90.0 if portrait else 0.0) + (180.0 if flipped else 0.0)

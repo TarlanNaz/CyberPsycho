@@ -2,7 +2,7 @@ extends Reference
 
 const GEOMETRY = preload("res://scenes/scene_geometry.gd")
 
-enum Profile { SPARRING, FRAME, IMPLANT, LOOKOUT, RUNNER, GUARD, MECHANIC, PARKING_BOSS }
+enum Profile { SPARRING, FRAME, IMPLANT, LOOKOUT, RUNNER, GUARD, MECHANIC, PARKING_BOSS, LERA }
 enum Hair { CROP, SWEEP, MOHAWK, CURLS, BUN, SHAVED }
 enum Outfit { TANK, JACKET, TRACKSUIT, VEST, FLIGHT_SUIT }
 
@@ -30,7 +30,10 @@ const LOOKS = [
         accent = Color("b5ab65"), body = Vector3(1.02, 1.0, 1.02), cut = Hair.BUN, outfit = Outfit.FLIGHT_SUIT},
     # Парковка: бордовый комбинезон под тяжёлой рамой и короткая седина.
     {skin = Color("c59476"), hair = Color("a5a9a7"), shirt = Color("6b353e"), pants = Color("403039"),
-        accent = Color("e98a65"), body = Vector3(1.04, 1.0, 1.06), cut = Hair.CROP, outfit = Outfit.FLIGHT_SUIT}
+        accent = Color("e98a65"), body = Vector3(1.04, 1.0, 1.06), cut = Hair.CROP, outfit = Outfit.FLIGHT_SUIT},
+    # Лера в куртке мастерской.
+    {skin = Color("d99470"), hair = Color("472729"), shirt = Color("24bbac"), pants = Color("233445"),
+        accent = Color("ffcd69"), body = Vector3(0.9, 1.0, 0.9), cut = Hair.BUN, outfit = Outfit.JACKET}
 ]
 
 # Цвета вершин из pilot.glb задают зоны покраски исходной модели.

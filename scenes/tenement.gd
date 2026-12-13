@@ -33,6 +33,8 @@ var weapon_pickup
 var implant_pickup
 var breach_door
 var breach_complete = false
+var lera
+var apartment_guard
 var props = []
 var held_prop
 var action_requested = false
@@ -190,10 +192,16 @@ func furnish_apartment(interior, number):
             guard.breach_guard = true
             guard.collision_layer |= THROWABLE.BREACH_TARGET_LAYER
             guard.connect("defeated", self, "complete_breach")
-            add_resident(interior, HUMAN_ENEMY, LOOK.SPARRING, Vector3(8.7, 0.02, -2.8), 29.0, 4.0)
+            lera = preload("res://scenes/lera.tscn").instance()
+            interior.add_child(lera)
+            lera.translation = Vector3(9.2, 0, 1.6)
+            lera.rotation.y = PI / 2
+            preload("res://scenes/enemy_appearance.gd").new().apply(lera, LOOK.LERA)
+            geo.sign(lera, Vector3.UP * 2.45, "ЛЕРА", Color("49f5cf"), 0.017)
+            apartment_guard = add_resident(interior, HUMAN_ENEMY, LOOK.SPARRING, Vector3(8.7, 0.02, -2.8), 29.0, 4.0)
         5:
             var enemy = add_resident(interior, SUIT_ENEMY, LOOK.MECHANIC, Vector3(-7.3, 0.02, 2.5), 43.0, 6.0)
-            install_weapon(enemy)
+            equipment.install_striker(enemy)
         6:
             furnish_workshop(interior)
 
@@ -252,13 +260,6 @@ func add_prop(rooms, pos, caption, size, color, strength):
     block(body, Vector3(0, 0.09, size.z * 0.5), Vector3(size.x * 0.64, 0.12, 0.035), Color("e3cb8b"), false)
     props.append(body)
 
-func install_weapon(fighter):
-    var elbow = fighter.get_node("BasicExosuit").right_elbow_joint
-    equipment.add_weapon(elbow, STRIKER, Vector3(0, -0.22, -0.12), 0.84)
-    fighter.attack_damage += 6.0
-    fighter.attack_reach += 0.35
-    fighter.attack_speed *= 0.85
-
 func nearby(item, reach = 1.45):
     if not is_instance_valid(item) or not item.is_visible_in_tree():
         return false
@@ -274,6 +275,8 @@ func interaction():
         var offset = player.global_transform.origin - breach_door.origin
         if abs(offset.y + 1.12) < 0.55 and abs(offset.z) < 0.9 and offset.x < 0 and offset.x >= -1.45:
             return {"text": "Выбить дверь", "target": breach_door.body}
+    if breach_complete and not apartment_guard.combat_enabled and nearby(lera, 2.1):
+        return {"text": "С Лерой во двор", "target": lera}
     if nearby(exosuit_pickup, 1.65):
         return {"text": "Надеть экзокостюм", "target": exosuit_pickup}
     if player.has_node("BasicExosuit") and nearby(weapon_pickup):
@@ -301,12 +304,15 @@ func perform_interaction():
     if item == held_prop:
         item.launch(player, player.facing_forward())
         held_prop = null
+    elif item == lera:
+        get_tree().set_meta("yard_loadout", {"striker": weapon_pickup == null, "quick": implant_pickup == null})
+        hud.open_yard()
     elif item == exosuit_pickup:
         if player.equip_exosuit():
             remove_pickup(item)
             exosuit_pickup = null
     elif item == weapon_pickup:
-        install_weapon(player)
+        equipment.install_striker(player)
         remove_pickup(item)
         weapon_pickup = null
     elif item == implant_pickup:
@@ -343,7 +349,9 @@ func complete_breach(_attacker):
 
 func mission_objective():
     if breach_complete:
-        return "Дверь выбита. Лера: «Вижу тебя. Журнал у меня»."
+        if apartment_guard.combat_enabled:
+            return "Победи второго охранника в квартире № 4."
+        return "Подойди к Лере в квартире № 4 и выйди во двор."
     if player.has_node("BasicExosuit"):
         return "Выбей дверь квартиры № 4 на втором этаже."
     return "Возьми раму Леры в мастерской № 6 на третьем этаже."

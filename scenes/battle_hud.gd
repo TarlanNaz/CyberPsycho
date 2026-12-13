@@ -16,7 +16,9 @@ const IMPLANTS = preload("res://scenes/implant_profiles.gd")
 const PARKING_NOTE = "Лера: «Я полезла помочь бойцу после гонга. Артём снова включил его раму с пульта. Меня задело. Я скопировала журнал, а теперь меня заперли. Жду тебя в четвёртой»."
 const HOUSE_NOTE = "Лера: «Я в квартире № 4, на втором. Ключ у охранника здесь, со мной. В моей мастерской этажом выше есть рама. Ею ты выбьешь дверь»."
 
+const YARD_NOTE = "Лера: «Я пройду за ограждением слева. Разберись с охраной и встретимся у ворот. Журнал со мной»."
 onready var player = get_parent()
+var yard = null
 var house = null
 var boss = null
 var training = null
@@ -192,6 +194,10 @@ func bind_fighters():
         else:
             start_battle()
         return
+    if player.get_parent().is_in_group("service_yard"):
+        yard = player.get_parent()
+        opponent_label.text = "ОХРАННИК / ТЯЖЁЛАЯ РАМА"
+        house_objective.rect_position.y = 80
     var bosses = get_tree().get_nodes_in_group("bosses")
     if not bosses.empty():
         boss = bosses[0]
@@ -199,6 +205,9 @@ func bind_fighters():
         bind_opponent(boss)
     else:
         $BossVitals.hide()
+    if yard:
+        show_briefing()
+        return
     var houses = get_tree().get_nodes_in_group("tenement")
     if not houses.empty():
         house = houses[0]
@@ -213,7 +222,8 @@ func bind_fighters():
 func bind_opponent(fighter):
     opponent = fighter
     opponent.connect("health_changed", self, "update_opponent_health")
-    opponent.connect("defeated", self, "finish_battle", [true])
+    if not yard:
+        opponent.connect("defeated", self, "finish_battle", [true])
     update_opponent_health(opponent.health, opponent.max_health)
 
 func clear_content(kicker, title, subtitle, menu_screen = false):
@@ -311,9 +321,10 @@ func show_levels(selected = 1):
     var column = menu_column()
     var parking = MENU.button(column, "1  /  Парковка", self, "show_level", false, [1])
     var tenement = MENU.button(column, "2  /  Жилой дом", self, "show_level", false, [2])
+    var service_yard = MENU.button(column, "3  /  Служебный двор", self, "show_level", false, [3])
     var practice = MENU.button(column, "Тренировка", self, "show_training")
     MENU.button(column, "Назад", self, "show_menu")
-    var options = [practice, parking, tenement]
+    var options = [practice, parking, tenement, service_yard]
     options[selected].grab_focus()
 
 func show_training():
@@ -341,7 +352,7 @@ func show_level(number):
     mode = "level"
     level_number = number
     var parking = number == 1
-    var title = "Бой на парковке" if parking else "Жилой дом"
+    var title = ["Бой на парковке", "Жилой дом", "Служебный двор"][number - 1]
     clear_content("УРОВЕНЬ %02d" % number, title, "", true)
     var row = HBoxContainer.new()
     row.add_constant_override("separation", 28)
@@ -350,6 +361,8 @@ func show_level(number):
     photo.size_flags_horizontal = Control.SIZE_EXPAND_FILL
     row.add_child(photo)
     var texture = PARKING_PHOTO if parking else preload("res://assets/menu/tenement.png")
+    if number == 3:
+        texture = preload("res://assets/menu/yard.png")
     photo.mount(texture, "АРЕНА   /   01" if parking else "МЕСТО МИССИИ", 262)
 
     var column = VBoxContainer.new()
@@ -359,32 +372,40 @@ func show_level(number):
     row.add_child(column)
     var description = UI.label(column, "Сестра зовёт на помощь. У подъезда Артём в тяжёлой раме преграждает тебе дорогу." if parking else "Артём остался на парковке. Леру держат в квартире № 4. В её мастерской есть рама, способная выбить дверь.", 20, MENU.PAPER)
     description.autowrap = true
+    if number == 3:
+        description.text = "Лера выбралась из квартиры с журналом. Охранник в тяжёлой раме перекрыл служебный двор. Помоги ей добраться до ворот."
     if parking:
         MENU.button(column, "Начать с обучения", self, "open_training", true, [TRAINING.GUIDED_LESSON]).grab_focus()
         MENU.button(column, "Сразу в бой", self, "show_briefing")
     else:
-        MENU.button(column, "Начать уровень", self, "open_house", true).grab_focus()
+        MENU.button(column, "Начать уровень", self, "open_yard" if number == 3 else "open_house", true).grab_focus()
     MENU.button(column, "Назад", self, "show_levels", false, [number])
 
 func mission_tasks():
+    if yard:
+        return [yard.mission_objective()]
     if house:
         return [house.mission_objective()]
     return ["Найди Артёма между рядами машин.", "Победи его, чтобы пройти к Лере."]
 
 func show_mission_note():
     UI.label(content, "СООБЩЕНИЕ ЛЕРЫ", 14, UI.GOLD)
-    UI.label(content, HOUSE_NOTE if house else PARKING_NOTE, 17).autowrap = true
+    UI.label(content, YARD_NOTE if yard else (HOUSE_NOTE if house else PARKING_NOTE), 17).autowrap = true
 
 func show_briefing():
     mode = "briefing"
     freeze_world()
-    clear_content("МИССИЯ 02" if house else "МИССИЯ 01", "Жилой дом" if house else "Парковка",
-            "После боя на парковке ты вошёл в дом. Леру заперли за то, что она скопировала журнал рамы." if house else "У тебя семь патронов. Когда они кончатся, добей босса кулаками.")
+    if yard:
+        clear_content("МИССИЯ 03", "Служебный двор", "Охранник бросает машины. Когда он поднимет машину, отойди в сторону.")
+    elif house:
+        clear_content("МИССИЯ 02", "Жилой дом", "После боя на парковке ты вошёл в дом. Леру заперли за то, что она скопировала журнал рамы.")
+    else:
+        clear_content("МИССИЯ 01", "Парковка", "У тебя семь патронов. Когда они кончатся, добей босса кулаками.")
     show_mission_note()
     UI.label(content, "ЗАДАЧИ", 14, UI.GOLD)
     for task in mission_tasks():
         UI.label(content, "•  " + task, 19)
-    if not house:
+    if not house and not yard:
         UI.button(content, "Разговор с Артёмом", self, "show_parking_dialogue")
     UI.button(content, "Начать", self, "start_battle", true).grab_focus()
 
@@ -413,7 +434,7 @@ func resume_world():
     update_firearm_status()
     pause_button.show()
     $PlayerVitals.show()
-    $BossVitals.visible = is_instance_valid(opponent)
+    $BossVitals.visible = is_instance_valid(opponent) and opponent.combat_enabled
     if range_panel:
         range_panel.show()
         range_loadout_panel.show()
@@ -464,7 +485,8 @@ func pause_battle():
         var subtitle = "" if training.is_guided() else training.opponent_name()
         clear_content("ТРЕНИРОВКА  /  ПАУЗА", title, subtitle)
     else:
-        clear_content("ЖИЛОЙ ДОМ  /  ПАУЗА" if house else "ПАРКОВКА  /  ПАУЗА", "Задачи миссии", PoolStringArray(mission_tasks()).join("  •  "))
+        var place = "СЛУЖЕБНЫЙ ДВОР" if yard else ("ЖИЛОЙ ДОМ" if house else "ПАРКОВКА")
+        clear_content(place + "  /  ПАУЗА", "Задачи миссии", PoolStringArray(mission_tasks()).join("  •  "))
         show_mission_note()
     UI.button(content, "Продолжить", self, "continue_battle", true).grab_focus()
     UI.button(content, "Управление", self, "show_help")
@@ -515,7 +537,9 @@ func back_from_help():
         pause_battle()
 
 func return_to_menu():
-    if house or training or training_range:
+    if yard and get_tree().has_meta("yard_loadout"):
+        get_tree().remove_meta("yard_loadout")
+    if house or yard or training or training_range:
         get_tree().paused = false
         clear_hit_effects()
         change_level("res://scenes/arena.tscn")
@@ -530,7 +554,7 @@ func quit_game():
 func restart_level():
     if training:
         get_tree().set_meta(TRAINING.SELECTION, training.selection)
-    elif not house and not training_range:
+    elif not house and not yard and not training_range:
         get_tree().set_meta("parking_start", true)
     retry()
 
@@ -604,8 +628,8 @@ func _input(event):
             continue_battle()
 
 func _process(delta):
-    if is_instance_valid(house):
-        update_house_controls()
+    if house or yard:
+        update_mission_controls(yard if yard else house)
     if training_range and mode == "play":
         update_range_popup(delta)
         update_range_interaction()
@@ -736,14 +760,14 @@ func update_opponent_health(current, maximum):
     $BossVitals/Bar.max_value = maximum
     $BossVitals/Bar.value = current
 
-func update_house_controls():
+func update_mission_controls(mission):
     var exploring = mode == "play" and not get_tree().paused
     house_objective.visible = exploring
-    var offer = house.interaction() if exploring else {}
+    var offer = mission.interaction() if exploring else {}
     interaction_button.visible = not offer.empty()
     if not exploring:
         return
-    house_objective.text = house.mission_objective()
+    house_objective.text = mission.mission_objective()
     if player.has_node("BasicExosuit"):
         player_label.text = "ПИЛОТ / ЭКЗОКОСТЮМ"
     if not offer.empty():
@@ -756,6 +780,8 @@ func request_interaction():
         training_range.action_requested = true
     elif is_instance_valid(house):
         house.action_requested = true
+    elif is_instance_valid(yard):
+        yard.action_requested = true
 
 func build_range_display():
     range_panel = PanelContainer.new()
@@ -875,6 +901,8 @@ func finish_battle(attacker, victory):
         UI.button(content, "Повторить обучение", self, "restart_level", true).grab_focus()
         UI.button(content, "В главное меню", self, "return_to_menu")
         return
+    elif yard:
+        clear_content("СЛУЖЕБНЫЙ ДВОР", "Ты повержен", "Смени позицию во время замаха. Остановка времени поможет подойти вплотную.")
     elif training:
         clear_content("ТРЕНИРОВКА  /  ИТОГ БОЯ", "Победа" if victory else "Ты повержен", training.opponent_name())
     else:
@@ -894,6 +922,20 @@ func _notification(what):
 
 
 
+
+func open_yard():
+    reset_input()
+    get_tree().paused = false
+    clear_hit_effects()
+    change_level("res://scenes/service_yard.tscn")
+
+func finish_yard():
+    finished = true
+    mode = "result"
+    freeze_world()
+    clear_content("МИССИЯ 03   /   ВЫПОЛНЕНО", "Лера в безопасности", "Вы вышли через служебный двор. Журнал рамы у Леры.")
+    UI.button(content, "В главное меню", self, "return_to_menu", true).grab_focus()
+    UI.button(content, "Повторить уровень", self, "restart_level")
 
 func open_house():
     reset_input()

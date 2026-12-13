@@ -50,6 +50,13 @@ func display_suit(frame, parent, point):
     suit.facing_yaw = PI - 0.16
     parent.add_child(suit)
 
+func install_striker(fighter):
+    var elbow = fighter.get_node("BasicExosuit").right_elbow_joint
+    add_weapon(elbow, 1, Vector3(0, -0.22, -0.12), 0.84)
+    fighter.attack_damage += 6.0
+    fighter.attack_reach += 0.35
+    fighter.attack_speed *= 0.85
+
 func add_weapon(parent, index, point, size, rotation_x = 0.0):
     var module = Spatial.new()
     module.name = "RangeWeapon"

@@ -4,6 +4,7 @@ const GRAVITY = 18.0
 const BREACH_TARGET_LAYER = 2
 
 var caption = ""
+var is_canister = false
 var required_strength = 1.0
 var impact_damage = 23.0
 var holder = null
@@ -24,6 +25,10 @@ func pick_up(player):
     follow_holder()
 
 func follow_holder():
+    if is_canister:
+        var pilot = holder.get_node("Pilot")
+        global_transform.origin = pilot.hand_anchor(pilot.right_elbow_joint) - Vector3.UP * 0.36
+        return
     var facing = holder.facing_forward()
     global_transform.origin = holder.global_transform.origin + Vector3.UP * 1.35 \
             + facing * 0.72 + facing.cross(Vector3.UP) * 0.43

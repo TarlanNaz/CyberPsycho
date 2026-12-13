@@ -23,6 +23,7 @@ var dash_time = 0.0
 var dash_cooldown = 0.0
 var dash_direction = Vector3.ZERO
 var touch_aim = Vector2.ZERO
+var mouse_throw_origin = null
 var mouse_aim = false
 var ignore_mouse_until = 0
 var waiting_for_neutral = false
@@ -112,10 +113,22 @@ func _unhandled_input(event):
         return
     if event.is_action_pressed("ui_cancel"):
         mouse_aim = false
-    elif event is InputEventMouseButton and event.button_index == BUTTON_LEFT and event.pressed:
+    elif event is InputEventMouseButton and event.button_index == BUTTON_LEFT:
         mouse_aim = true
-        aim_at_screen(event.position)
-        start_attack()
+        if touch_controls.carrying_canister:
+            if event.pressed:
+                mouse_throw_origin = event.position
+            elif mouse_throw_origin != null:
+                var drag = event.position - mouse_throw_origin
+                mouse_throw_origin = null
+                if drag.length() > 12:
+                    touch_controls.emit_signal("throw_requested", drag.normalized())
+                else:
+                    aim_at_screen(event.position)
+                    start_attack()
+        elif event.pressed:
+            aim_at_screen(event.position)
+            start_attack()
     elif event is InputEventMouseMotion:
         mouse_aim = true
     elif event is InputEventScreenTouch or event is InputEventScreenDrag:
@@ -248,6 +261,10 @@ func request_dash(direction):
     time_stop_waiting = false
     emit_signal("dashed")
 
+func available_attack(kind):
+    # Удар 0 — прямой левой. Правую кисть занимает ручка канистры.
+    return 0 if touch_controls.carrying_canister else kind
+
 func start_attack():
     if not can_act_in_stopped_time() or dash_time > 0.0 or car_recoil_time > 0.0:
         return false
@@ -304,6 +321,10 @@ func update_firearm(delta):
 
 func animate_combat():
     .animate_combat()
+    if touch_controls.carrying_canister:
+        $Pilot.carry_canister_pose()
+        if has_node("BasicExosuit"):
+            $BasicExosuit.carry_canister_pose()
     if firearm and combat_enabled and hit_time <= 0.0 and stun_time <= 0.0 and block_time <= 0.0:
         var recoil = firearm.flash_time / FIREARM.FLASH_DURATION
         var support = firearm.kind != FIREARM.Kind.PISTOL
@@ -381,4 +402,5 @@ func _notification(what):
         shots_left = 0
         mouse_aim = false
         touch_aim = Vector2.ZERO
+        mouse_throw_origin = null
         waiting_for_neutral = true

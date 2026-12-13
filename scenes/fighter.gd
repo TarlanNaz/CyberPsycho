@@ -100,11 +100,15 @@ func start_attack():
         next_attack = (next_attack + 1) % 3
     else:
         return false
+    attack_kind = available_attack(attack_kind)
     counter_time = 0.0
     block_time = 0.0
     attack_time = 0.0
     emit_signal("attack_started", attack_kind)
     return true
+
+func available_attack(kind):
+    return kind
 
 func is_winding_up():
     return attack_time >= 0.0 and attack_time < HIT_TIMES[attack_kind] * 0.65

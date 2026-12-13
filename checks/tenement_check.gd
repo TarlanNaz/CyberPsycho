@@ -196,11 +196,27 @@ func run():
     check(house.held_prop == light and light.holder == player and light.collision_layer == 0, "Канистра поднимается клавишей E пешком")
     ordinary.stun_time = 2.0
     var target = ordinary.translation - player.translation
-    player.set_touch_aim(Vector2(target.x, target.z))
+    var origin = player.touch_controls.aim_center()
+    var aim = Vector2(target.x, target.z).normalized()
+    var release_point = origin + aim * player.touch_controls.RADIUS
+    var down = InputEventScreenTouch.new()
+    down.index = 1
+    down.pressed = true
+    down.position = get_root().get_final_transform().xform(origin)
+    Input.parse_input_event(down)
+    var drag = InputEventScreenDrag.new()
+    drag.index = 1
+    drag.position = get_root().get_final_transform().xform(release_point)
+    Input.parse_input_event(drag)
     yield(wait_frames(24), "completed")
-    press_interaction(true)
+    check(not house.hud.interaction_button.visible and not light.in_flight and player.attack_time < 0.0,
+            "У края стика канистра остаётся в руке без автоатаки")
+    var up = InputEventScreenTouch.new()
+    up.index = 1
+    up.position = drag.position
+    Input.parse_input_event(up)
     yield(wait_frames(10), "completed")
-    check(light.in_flight and house.held_prop == null and player.attack_time < 0.0, "Касание кнопки бросает предмет без удара рукой")
+    check(light.in_flight and house.held_prop == null and player.attack_time < 0.0, "Отпускание стика бросает канистру без удара рукой")
     yield(wait_frames(70), "completed")
     check(ordinary.health < ordinary.max_health and not light.in_flight, "Канистра попадает, наносит урон и падает")
     ordinary.receive_hit(player, ordinary.health, false)

@@ -232,15 +232,19 @@ func kick_pose(progress):
 	left_shoulder.rotation.x = 0.65 + 0.3 * extension
 	right_shoulder.rotation.x = 0.65 - 0.3 * extension
 
+func carry_canister_pose():
+	right_shoulder.rotation = Vector3(0.35, 0, 0.22)
+	right_elbow_joint.rotation.x = 1.05
+
+func hand_anchor(elbow):
+	var forearm = elbow.get_child(0)
+	var bounds = forearm.get_aabb()
+	var tip = bounds.position + bounds.size * 0.5
+	tip.y = bounds.position.y
+	return forearm.global_transform.xform(tip)
+
 func car_hand_anchor():
-	var midpoint = Vector3.ZERO
-	for elbow in [left_elbow_joint, right_elbow_joint]:
-		var forearm = elbow.get_child(0)
-		var bounds = forearm.get_aabb()
-		var tip = bounds.position + bounds.size * 0.5
-		tip.y = bounds.position.y
-		midpoint += forearm.global_transform.xform(tip)
-	return midpoint * 0.5
+	return (hand_anchor(left_elbow_joint) + hand_anchor(right_elbow_joint)) * 0.5
 
 func car_knockback_pose(progress):
 	reset_car_pose()

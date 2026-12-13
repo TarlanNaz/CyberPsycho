@@ -43,6 +43,7 @@ onready var hud = $Player/HUD
 
 func _ready():
     player.health_floor = 1.0
+    player.touch_controls.connect("throw_requested", self, "throw_canister")
     var pivot = player.view_pivot
     pivot.get_node("Camera").size = 13.5
     pivot.follow_bounds = Rect2(-7.5, -4.4, 15, 8.8)
@@ -142,7 +143,7 @@ func build_floor(index):
     else:
         var lookout_x = -0.75 if index == 1 else 0.75
         add_resident(rooms, HUMAN_ENEMY, LOOK.SPARRING, Vector3(lookout_x, 0.02, 6.2), 24.0, 3.0)
-    add_prop(rooms, Vector3(-1.85, 0.32, 3.15), "канистру", Vector3(0.50, 0.64, 0.34), Color("4c9a9c"), 1.0)
+    add_prop(rooms, Vector3(-1.85, 0.32, 3.15), "канистру", Vector3(0.50, 0.64, 0.34), Color("4c9a9c"), 1.0, true)
     if index > 0:
         add_prop(rooms, Vector3(1.85, 0.42, 3.15), "контейнер", Vector3(0.80, 0.84, 0.65), Color("ad663d"), 3.0)
     sign_at(rooms, Vector3(0,1.1,5.8), "ЭТАЖ %d" % (index + 1))
@@ -249,10 +250,11 @@ func add_pickup(interior, pos, pedestal_size):
     interior.add_child(pickup)
     return pickup
 
-func add_prop(rooms, pos, caption, size, color, strength):
+func add_prop(rooms, pos, caption, size, color, strength, is_canister = false):
     var body = KinematicBody.new()
     body.set_script(THROWABLE)
     body.caption = caption
+    body.is_canister = is_canister
     body.required_strength = strength
     body.impact_damage = 36.0 if strength > 1.0 else 23.0
     block(self, to_local(rooms.to_global(pos)), size, color, true, body)
@@ -270,6 +272,8 @@ func interaction():
     if not player.combat_enabled:
         return {}
     if is_instance_valid(held_prop):
+        if held_prop.is_canister:
+            return {}
         return {"text": "Бросить " + held_prop.caption, "target": held_prop}
     if not breach_door.open and player.has_node("BasicExosuit"):
         var offset = player.global_transform.origin - breach_door.origin
@@ -286,6 +290,8 @@ func interaction():
     var closest = null
     var closest_distance = INF
     for prop in props:
+        if prop.is_canister and player.attack_time >= 0.0:
+            continue
         if not prop.in_flight and player.strength >= prop.required_strength and nearby(prop):
             var distance = prop.global_transform.origin.distance_squared_to(player.global_transform.origin)
             if distance < closest_distance:
@@ -322,8 +328,23 @@ func perform_interaction():
     elif item == breach_door.body:
         breach_apartment()
     else:
+        if item.is_canister:
+            player.touch_controls.set_canister_mode(true)
+            player.animate_combat()
         item.pick_up(player)
         held_prop = item
+
+func throw_canister(direction):
+    if not is_instance_valid(held_prop) or not held_prop.is_canister or hud.mode != "play":
+        return
+    if not player.can_act_in_stopped_time() or direction == Vector2.ZERO:
+        return
+    var forward = player.view_pivot.transform.basis.xform(Vector3(direction.x, 0, direction.y)).normalized()
+    player.time_stop_waiting = false
+    player.face_point(player.global_transform.origin + forward)
+    held_prop.launch(player, forward)
+    held_prop = null
+    player.touch_controls.set_canister_mode(false)
 
 func remove_pickup(item):
     item.hide()
@@ -391,6 +412,16 @@ func update_prop_visibility():
     for prop in props:
         var prop_floor = floor((prop.translation.y + 0.15) / STOREY)
         prop.visible = prop.holder != null or prop_floor == floor_index
+
+func _process(_delta):
+    var controls = player.touch_controls
+    if controls.throw_direction != Vector2.ZERO:
+        var origin = player.global_transform.origin + Vector3.UP * 1.35
+        var direction = controls.throw_direction
+        var target = origin + player.view_pivot.transform.basis.xform(Vector3(direction.x, 0, direction.y))
+        controls.throw_origin = player.camera.unproject_position(origin)
+        controls.throw_screen_axis = (player.camera.unproject_position(target) - controls.throw_origin).normalized()
+        controls.update()
 
 func _physics_process(delta):
     update_doors(delta)

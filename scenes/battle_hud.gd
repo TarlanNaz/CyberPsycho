@@ -533,7 +533,9 @@ func show_help():
         var lines = ["Веди пальцем внизу слева, чтобы идти", "Коснись справа для атаки ближней цели", "Потяни справа для ручного прицела", "Держи у края для серии атак", "Рывок — два отклонения левого стика"] if device == "ТЕЛЕФОН" else ["Движение — WASD / стрелки", "Направление — курсор мыши", "Атака — левая кнопка мыши", "Рывок — два нажатия направления"]
         for line in lines:
             UI.label(column, line, 16)
-    if training_range:
+    if house:
+        UI.label(content, "Канистра в правой руке. Потяни правый стик и отпусти для броска.", 16, UI.MUTED)
+    elif training_range:
         UI.label(content, "Остановка времени — Q или иконка под сборкой.", 16, UI.MUTED)
     else:
         UI.label(content, "Блок пропускает часть урона. После блока сразу ударь для контратаки.", 16, UI.MUTED)
@@ -786,6 +788,8 @@ func update_mission_controls(mission):
     if not exploring:
         return
     var objective = mission.mission_objective()
+    if $TouchControls.carrying_canister:
+        objective = "Веди правый стик и отпусти для броска. Коснись для удара левой." if mobile else "Потяни мышью и отпусти для броска. Щелчок — удар левой."
     if house_objective.text != objective:
         house_objective.text = objective
         house_objective.rect_size.y = 0

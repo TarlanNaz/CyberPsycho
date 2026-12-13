@@ -282,7 +282,7 @@ func show_menu(focused = "Начать"):
     title.add_constant_override("separation", 4)
     row.add_child(title)
     UI.label(title, "ГЛАВНОЕ МЕНЮ", 15, MENU.TEAL)
-    UI.label(title, "CyberPsycho", 62, MENU.PAPER)
+    UI.label(title, ProjectSettings.get_setting("application/config/name"), 62, MENU.PAPER)
 
     var column = VBoxContainer.new()
     column.rect_min_size.x = 286

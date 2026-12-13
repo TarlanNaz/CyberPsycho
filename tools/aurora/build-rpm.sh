@@ -33,8 +33,7 @@ test -s "$work/cyberpsycho.pck"
 
 install -m 644 "$work"/godot.sailfish.opt.* "$work/cyberpsycho.pck" tools/aurora/*.spec tools/aurora/*.desktop "$output/rpm/"
 for size in 86 108 128 172; do
-  convert assets/menu/arena.png -thumbnail "${size}x${size}^" -gravity center \
-    -extent "${size}x${size}" "PNG32:$output/rpm/icon-$size.png"
+  convert assets/app_icon.png -thumbnail "${size}x${size}" "PNG32:$output/rpm/icon-$size.png"
 done
 
 sdk=hub.omp.ru/public/sdk-build-tools:5.1.5@sha256:7e9cbced02b42f8addb224e2eecf4a73e31e7581e7a0d68812b0df20857aaaaf

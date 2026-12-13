@@ -120,15 +120,6 @@ func clear_route(_attacker):
     gate_sign.text = "ВЫХОД"
     gate_sign.modulate = TEAL
 
-func mission_objective():
-    if not cleared:
-        if $Car.holder or $Car.flying:
-            return "Бросок! Уходи в сторону."
-        return "Победи охранника у ворот."
-    if player.translation.distance_to(GATE) > 2.6:
-        return "Иди к выходу вверху слева."
-    return "Дождись Леру." if not lera_ready() else "Открой ворота для Леры."
-
 func lera_ready():
     return $Lera.translation == WALKWAY_END
 

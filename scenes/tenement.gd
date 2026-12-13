@@ -368,15 +368,6 @@ func breach_apartment():
 func complete_breach(_attacker):
     breach_complete = true
 
-func mission_objective():
-    if breach_complete:
-        if apartment_guard.combat_enabled:
-            return "Победи второго охранника в квартире № 4."
-        return "Подойди к Лере в квартире № 4 и выйди во двор."
-    if player.has_node("BasicExosuit"):
-        return "Выбей дверь квартиры № 4 на втором этаже."
-    return "Возьми раму Леры в мастерской № 6 на третьем этаже."
-
 func build_stairwell(index):
     var rooms = Spatial.new()
     add_child(rooms)

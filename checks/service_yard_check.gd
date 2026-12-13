@@ -1,5 +1,7 @@
 extends SceneTree
 
+const OBJECTIVE = "Выведи Леру через служебный двор."
+
 var failures = 0
 
 func _init():
@@ -24,6 +26,14 @@ func button(parent, caption):
         if nested:
             return nested
     return null
+
+func labels(parent):
+    var lines = []
+    for child in parent.get_children():
+        if child is Label:
+            lines.append(child.text)
+        lines += labels(child)
+    return lines
 
 func touch(position, pressed):
     var event = InputEventScreenTouch.new()
@@ -69,17 +79,23 @@ func run():
     if yard == house:
         quit(1)
         return
+    check(labels(yard.hud.content) == ["МИССИЯ 03", "Служебный двор", OBJECTIVE],
+            "Перед боем показана только цель миссии")
     player = yard.player
     check(player.has_node("BasicExosuit") and player.attack_damage == 16 and player.time_stop_duration == 2,
             "Сохранились рама, ударник и имплант")
     tap(button(yard.hud.content, "Начать"))
     yield(frames(55), "completed")
     check(yard.get_node("Car").holder != null and not yard.hud.interaction_button.visible, "Охранник поднял машину, выход закрыт")
+    check(yard.hud.house_objective.visible and yard.hud.house_objective.text == OBJECTIVE,
+            "При подъёме машины HUD показывает цель")
     yield(frames(98), "completed")
     check(yard.get_node("Car").flying, "Охранник бросил машину")
+    check(yard.hud.house_objective.text == OBJECTIVE, "Бросок машины не меняет цель в HUD")
     player.receive_hit(yard.hud.boss, 200, false)
     yield(frames(95), "completed")
     check(yard.hud.mode == "result", "Поражение показывает итог")
+    check(labels(yard.hud.content) == ["СЛУЖЕБНЫЙ ДВОР", "Ты повержен"], "Экран поражения без советов")
     tap(button(yard.hud.content, "Повторить бой"))
     yield(frames(10), "completed")
     yard = current_scene
@@ -88,11 +104,14 @@ func run():
     yard.hud.boss.receive_hit(yard.player, 200, false)
     yield(frames(8), "completed")
     check(yard.cleared and not yard.lera_ready() and yard.hud.mode == "play", "Путь открыт, Лера идёт")
+    check(yard.hud.house_objective.text == OBJECTIVE, "После победы HUD сохраняет цель")
     tap(yard.hud.pause_button)
     yield(frames(), "completed")
     var pos = yard.get_node("Lera").translation
     yield(frames(20), "completed")
     check(paused and yard.get_node("Lera").translation == pos, "Пауза останавливает эвакуацию")
+    check(labels(yard.hud.content) == ["СЛУЖЕБНЫЙ ДВОР  /  ПАУЗА", "Цель миссии", OBJECTIVE],
+            "В паузе показана только цель миссии")
     tap(button(yard.hud.content, "Продолжить"))
     yield(frames(), "completed")
     var controls = yard.player.touch_controls
@@ -115,6 +134,7 @@ func run():
     tap(button(hud.content, "3  /  Служебный двор"))
     yield(frames(), "completed")
     check(hud.content.find_node("LevelPhoto", true, false).texture.resource_path.ends_with("yard.png"), "Карточка двора")
+    check(OBJECTIVE in labels(hud.content), "Карточка двора показывает цель миссии")
     tap(button(hud.content, "Начать уровень"))
     yield(frames(10), "completed")
     yard = current_scene

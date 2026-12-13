@@ -7,10 +7,10 @@ Icon=io.github.tarlannaz.cyberpsycho
 Exec=/usr/bin/io.github.tarlannaz.cyberpsycho --main-pack /usr/share/io.github.tarlannaz.cyberpsycho/cyberpsycho.pck
 
 [X-Aurora-Application]
-Orientation=LandscapeMask
+Orientation=Portrait
 
 [X-Aurora-Capabilities]
-OrientationBehavior=Lazy
+OrientationBehavior=Default
 
 [X-Application]
 OrganizationName=io.github.tarlannaz

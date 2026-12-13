@@ -54,7 +54,7 @@ docker run --rm --user "$(id -u):$(id -g)" -e HOME=/tmp \
     apptool build --arm32 --arm64 --nosign --noval
     apptool sign
     for arch in aarch64 armv7hl; do
-      package="RPMS/io.github.tarlannaz.cyberpsycho-1.0.0-3.$arch.rpm"
+      package="RPMS/io.github.tarlannaz.cyberpsycho-1.0.0-5.$arch.rpm"
       test -s "$package"
       test "$(rpm -qp --qf "%{ARCH}" "$package")" = "$arch"
       rpm -qpl "$package"

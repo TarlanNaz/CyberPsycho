@@ -1,7 +1,7 @@
 Name: io.github.tarlannaz.cyberpsycho
 Version: 1.0.0
 Release: 3
-Summary: CyberPsycho game prototype
+Summary: cyberpsycho game prototype
 Group: Amusements/Games
 License: Proprietary
 URL: https://github.com/TarlanNaz/CyberPsycho
@@ -20,7 +20,7 @@ Source7: icon-172.png
 %global __os_install_post %{nil}
 
 %description
-CyberPsycho is a 3D game prototype built with Godot.
+cyberpsycho is a 3D game prototype built with Godot.
 
 %prep
 %build

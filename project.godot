@@ -10,7 +10,8 @@ config_version=4
 
 [application]
 
-config/name="Прототип экзокостюма"
+config/name="cyberpsycho"
+config/icon="res://assets/app_icon.png"
 run/main_scene="res://scenes/arena.tscn"
 run/main_scene.aurora_viewport="res://scenes/aurora_viewport.tscn"
 

@@ -1,8 +1,8 @@
 [Desktop Entry]
 Type=Application
 X-Nemo-Application-Type=silica-qt5
-Name=CyberPsycho
-Name[ru]=CyberPsycho
+Name=cyberpsycho
+Name[ru]=cyberpsycho
 Icon=io.github.tarlannaz.cyberpsycho
 Exec=/usr/bin/io.github.tarlannaz.cyberpsycho --main-pack /usr/share/io.github.tarlannaz.cyberpsycho/cyberpsycho.pck
 

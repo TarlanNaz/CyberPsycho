@@ -301,11 +301,6 @@ func run():
     partner.receive_hit(player, 10000)
     yield(create_timer(2.2), "timeout")
     check(hud.mode == "result" and hud.content.get_child(1).text == "Босс побеждён", "Победа над боссом сохраняет сюжетный итог")
-    var received_note = false
-    for child in hud.content.get_children():
-        if child is Label and child.text == hud.HOUSE_NOTE:
-            received_note = true
-    check(received_note, "После победы Лера сообщает, как открыть дверь")
     press(hud.content, "Продолжить · Жилой дом")
     yield(frame(), "completed")
     current_hud("Player/HUD")

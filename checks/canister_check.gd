@@ -49,6 +49,8 @@ func run():
     touch(0, button, false)
     yield(frames(6), "completed")
     check(canister.holder == player and not hud.interaction_button.visible, "Кнопка только для подбора")
+    check(hud.mission_objective_label.visible and hud.mission_objective_label.text == "Освободи Леру.",
+            "Канистра в руках не заменяет цель инструкцией")
     var right = controls.aim_center()
     var pilot = player.get_node("Pilot")
     player.next_attack = 1

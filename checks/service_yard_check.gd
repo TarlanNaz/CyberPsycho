@@ -87,11 +87,11 @@ func run():
     tap(button(yard.hud.content, "Начать"))
     yield(frames(55), "completed")
     check(yard.get_node("Car").holder != null and not yard.hud.interaction_button.visible, "Охранник поднял машину, выход закрыт")
-    check(yard.hud.house_objective.visible and yard.hud.house_objective.text == OBJECTIVE,
+    check(yard.hud.mission_objective_label.visible and yard.hud.mission_objective_label.text == OBJECTIVE,
             "При подъёме машины HUD показывает цель")
     yield(frames(98), "completed")
     check(yard.get_node("Car").flying, "Охранник бросил машину")
-    check(yard.hud.house_objective.text == OBJECTIVE, "Бросок машины не меняет цель в HUD")
+    check(yard.hud.mission_objective_label.text == OBJECTIVE, "Бросок машины не меняет цель в HUD")
     player.receive_hit(yard.hud.boss, 200, false)
     yield(frames(95), "completed")
     check(yard.hud.mode == "result", "Поражение показывает итог")
@@ -104,7 +104,7 @@ func run():
     yard.hud.boss.receive_hit(yard.player, 200, false)
     yield(frames(8), "completed")
     check(yard.cleared and not yard.lera_ready() and yard.hud.mode == "play", "Путь открыт, Лера идёт")
-    check(yard.hud.house_objective.text == OBJECTIVE, "После победы HUD сохраняет цель")
+    check(yard.hud.mission_objective_label.text == OBJECTIVE, "После победы HUD сохраняет цель")
     tap(yard.hud.pause_button)
     yield(frames(), "completed")
     var pos = yard.get_node("Lera").translation

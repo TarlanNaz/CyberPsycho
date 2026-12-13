@@ -22,6 +22,13 @@ func button(container, caption):
             return nested_button
     return null
 
+func direct_labels(container):
+    var lines = []
+    for child in container.get_children():
+        if child is Label:
+            lines.append(child.text)
+    return lines
+
 func key(scancode):
     for pressed in [true, false]:
         var event = InputEventKey.new()
@@ -160,6 +167,9 @@ func run():
         yield(screen("level", "Начать с обучения"), "completed")
         tap("Сразу в бой")
         yield(screen("briefing", "Начать"), "completed")
+        var parking_goal = "Победи Артёма на парковке."
+        check(direct_labels(hud.content) == ["МИССИЯ 01", "Парковка", parking_goal],
+                "Во вступлении парковки показана только цель")
         tap("Разговор с Артёмом")
         yield(screen("dialogue", "Далее"), "completed")
         var dialogue = button(hud.content, "Далее").get_parent().get_parent()
@@ -171,10 +181,49 @@ func run():
                 "Реплика пилота показана справа")
         tap("Пропустить разговор")
         yield(self, "idle_frame")
+        yield(self, "idle_frame")
         check(not paused and hud.mode == "play" and hud.step == -1, "Прямой вход запускает парковку без уроков")
         check(not hud.player.has_implant and not hud.implant_button.visible and hud.player.firearm.rounds == 7,
                 "Подтверждённый профиль остаётся в тренировке, на парковке выдано семь патронов")
-        hud.return_to_menu()
+        check(hud.mission_objective_label.visible and hud.mission_objective_label.text == parking_goal,
+                "Цель видна в бою на парковке")
+        hud.pause_battle()
+        yield(screen("pause", "Продолжить"), "completed")
+        check(direct_labels(hud.content) == ["ПАРКОВКА  /  ПАУЗА", "Цель миссии", parking_goal],
+                "В паузе парковки показана только цель")
+        tap("Продолжить")
+        hud.player.receive_hit(hud.boss, 10000, false)
+        yield(create_timer(2.2), "timeout")
+        check(direct_labels(hud.content) == ["ПАРКОВКА  /  ИТОГ БОЯ", "Ты повержен"],
+                "Поражение на парковке без советов")
+        tap("Повторить бой")
+        yield(self, "idle_frame")
+        yield(self, "idle_frame")
+        hud = current_scene.get_node("PlayerStart/Player/HUD")
+        yield(screen("briefing", "Начать"), "completed")
+        tap("Начать")
+        hud.boss.receive_hit(hud.player, 10000)
+        yield(create_timer(2.2), "timeout")
+        check(direct_labels(hud.content) == ["ПАРКОВКА  /  ИТОГ БОЯ", "Босс побеждён"],
+                "Победа на парковке без подсказки к дому")
+        tap("Продолжить · Жилой дом")
+        yield(self, "idle_frame")
+        yield(self, "idle_frame")
+        hud = current_scene.get_node("Player/HUD")
+        yield(screen("briefing", "Начать"), "completed")
+        var house_goal = "Освободи Леру."
+        check(direct_labels(hud.content) == ["МИССИЯ 02", "Жилой дом", house_goal],
+                "Во вступлении в жилой дом показана только цель")
+        tap("Начать")
+        yield(self, "idle_frame")
+        yield(self, "idle_frame")
+        check(hud.mission_objective_label.visible and hud.mission_objective_label.text == house_goal,
+                "Цель видна во время игры в жилом доме")
+        hud.pause_battle()
+        yield(screen("pause", "Продолжить"), "completed")
+        check(direct_labels(hud.content) == ["ЖИЛОЙ ДОМ  /  ПАУЗА", "Цель миссии", house_goal],
+                "В паузе дома показана только цель")
+        tap("В главное меню")
         yield(self, "idle_frame")
         yield(self, "idle_frame")
         hud = current_scene.get_node("PlayerStart/Player/HUD")

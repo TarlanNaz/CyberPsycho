@@ -13,10 +13,11 @@ const TIME_STOP_STEP = 7
 const TIME_STOP_ACTIVE_STEP = 8
 const SPARRING_STEP = 9
 const IMPLANTS = preload("res://scenes/implant_profiles.gd")
-const PARKING_NOTE = "Лера: «Я полезла помочь бойцу после гонга. Артём снова включил его раму с пульта. Меня задело. Я скопировала журнал, а теперь меня заперли. Жду тебя в четвёртой»."
-const HOUSE_NOTE = "Лера: «Я в квартире № 4, на втором. Ключ у охранника здесь, со мной. В моей мастерской этажом выше есть рама. Ею ты выбьешь дверь»."
-
-const YARD_OBJECTIVE = "Выведи Леру через служебный двор."
+const MISSIONS = [
+    {"name": "Парковка", "objective": "Победи Артёма на парковке."},
+    {"name": "Жилой дом", "objective": "Освободи Леру."},
+    {"name": "Служебный двор", "objective": "Выведи Леру через служебный двор."}
+]
 onready var player = get_parent()
 var yard = null
 var house = null
@@ -37,7 +38,7 @@ var implant_button
 var firearm_status
 var pause_button
 var interaction_button
-var house_objective
+var mission_objective_label
 var range_panel
 var range_damage
 var range_total
@@ -122,9 +123,9 @@ func build_interface():
     interaction_button.margin_bottom = -TOUCH.INSET - 2 * TOUCH.RADIUS - 14
     interaction_button.margin_top = interaction_button.margin_bottom - 62
     interaction_button.hide()
-    house_objective = UI.label(self, "", 18)
-    house_objective.rect_position = Vector2(34, 20)
-    house_objective.rect_size.x = 334
+    mission_objective_label = UI.label(self, "", 18)
+    mission_objective_label.rect_position = Vector2(34, 20)
+    mission_objective_label.rect_size.x = 334
     var note = UI.box(Color(0.04, 0.09, 0.12, 0.88), MENU.TEAL)
     note.content_margin_left = 12
     note.content_margin_right = 12
@@ -132,13 +133,13 @@ func build_interface():
     note.content_margin_bottom = 7
     note.set_border_width_all(0)
     note.border_width_left = 4
-    house_objective.add_stylebox_override("normal", note)
+    mission_objective_label.add_stylebox_override("normal", note)
     for caption in [opponent_label, player_label, implant_status, firearm_status]:
         caption.get_font("font").outline_size = 2
         caption.get_font("font").outline_color = Color("101920")
-    house_objective.autowrap = true
-    house_objective.mouse_filter = Control.MOUSE_FILTER_IGNORE
-    house_objective.hide()
+    mission_objective_label.autowrap = true
+    mission_objective_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
+    mission_objective_label.hide()
     lesson_panel = PanelContainer.new()
     lesson_panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
     add_child(lesson_panel)
@@ -209,10 +210,10 @@ func bind_fighters():
     if player.get_parent().is_in_group("service_yard"):
         yard = player.get_parent()
         opponent_label.text = "ОХРАННИК / ТЯЖЁЛАЯ РАМА"
-        house_objective.rect_position.y = 80
     var bosses = get_tree().get_nodes_in_group("bosses")
     if not bosses.empty():
         boss = bosses[0]
+        mission_objective_label.rect_position.y = 80
         player.view_pivot.opponent = boss
         bind_opponent(boss)
     else:
@@ -256,7 +257,7 @@ func clear_content(kicker, title, subtitle, menu_screen = false):
     implant_button.hide()
     pause_button.hide()
     interaction_button.hide()
-    house_objective.hide()
+    mission_objective_label.hide()
     lesson_panel.hide()
     $TouchControls.hide()
     $PlayerVitals.hide()
@@ -364,7 +365,8 @@ func show_level(number):
     mode = "level"
     level_number = number
     var parking = number == 1
-    var title = ["Бой на парковке", "Жилой дом", "Служебный двор"][number - 1]
+    var mission = MISSIONS[number - 1]
+    var title = "Бой на парковке" if parking else mission.name
     clear_content("УРОВЕНЬ %02d" % number, title, "", true)
     var row = HBoxContainer.new()
     row.add_constant_override("separation", 28)
@@ -382,10 +384,7 @@ func show_level(number):
     column.alignment = BoxContainer.ALIGN_CENTER
     column.add_constant_override("separation", 8)
     row.add_child(column)
-    var description = UI.label(column, "Сестра зовёт на помощь. У подъезда Артём в тяжёлой раме преграждает тебе дорогу." if parking else "Артём остался на парковке. Леру держат в квартире № 4. В её мастерской есть рама, способная выбить дверь.", 20, MENU.PAPER)
-    description.autowrap = true
-    if number == 3:
-        description.text = YARD_OBJECTIVE
+    UI.label(column, mission.objective, 20, MENU.PAPER).autowrap = true
     if parking:
         MENU.button(column, "Начать с обучения", self, "open_training", true, [TRAINING.GUIDED_LESSON]).grab_focus()
         MENU.button(column, "Сразу в бой", self, "show_briefing")
@@ -393,31 +392,19 @@ func show_level(number):
         MENU.button(column, "Начать уровень", self, "open_yard" if number == 3 else "open_house", true).grab_focus()
     MENU.button(column, "Назад", self, "show_levels", false, [number])
 
-func mission_tasks():
-    if house:
-        return [house.mission_objective()]
-    return ["Найди Артёма между рядами машин.", "Победи его, чтобы пройти к Лере."]
-
-func show_mission_note():
-    UI.label(content, "СООБЩЕНИЕ ЛЕРЫ", 14, UI.GOLD)
-    UI.label(content, HOUSE_NOTE if house else PARKING_NOTE, 17).autowrap = true
+func mission_index():
+    if yard:
+        return 2
+    return 1 if house else 0
 
 func show_briefing():
     mode = "briefing"
     freeze_world()
-    if yard:
-        clear_content("МИССИЯ 03", "Служебный двор", YARD_OBJECTIVE)
-    elif house:
-        clear_content("МИССИЯ 02", "Жилой дом", "После боя на парковке ты вошёл в дом. Леру заперли за то, что она скопировала журнал рамы.")
-    else:
-        clear_content("МИССИЯ 01", "Парковка", "У тебя семь патронов. Когда они кончатся, добей босса кулаками.")
-    if not yard:
-        show_mission_note()
-        UI.label(content, "ЗАДАЧИ", 14, UI.GOLD)
-        for task in mission_tasks():
-            UI.label(content, "•  " + task, 19)
-        if not house:
-            UI.button(content, "Разговор с Артёмом", self, "show_parking_dialogue")
+    var index = mission_index()
+    var mission = MISSIONS[index]
+    clear_content("МИССИЯ %02d" % (index + 1), mission.name, mission.objective)
+    if index == 0:
+        UI.button(content, "Разговор с Артёмом", self, "show_parking_dialogue")
     UI.button(content, "Начать", self, "start_battle", true).grab_focus()
 
 func show_parking_dialogue():
@@ -495,12 +482,9 @@ func pause_battle():
         var title = "Обучение" if training.is_guided() else "Поединок"
         var subtitle = "" if training.is_guided() else training.opponent_name()
         clear_content("ТРЕНИРОВКА  /  ПАУЗА", title, subtitle)
-    elif yard:
-        clear_content("СЛУЖЕБНЫЙ ДВОР  /  ПАУЗА", "Цель миссии", YARD_OBJECTIVE)
     else:
-        var place = "ЖИЛОЙ ДОМ" if house else "ПАРКОВКА"
-        clear_content(place + "  /  ПАУЗА", "Задачи миссии", PoolStringArray(mission_tasks()).join("  •  "))
-        show_mission_note()
+        var mission = MISSIONS[mission_index()]
+        clear_content(mission.name.to_upper() + "  /  ПАУЗА", "Цель миссии", mission.objective)
     UI.button(content, "Продолжить", self, "continue_battle", true).grab_focus()
     UI.button(content, "Управление", self, "show_help")
     if get_tree().current_scene.has_method("flip_display"):
@@ -648,8 +632,8 @@ func _input(event):
             continue_battle()
 
 func _process(delta):
-    if house or yard:
-        update_mission_controls(yard if yard else house)
+    if house or yard or boss:
+        update_mission_controls()
     if training_range and mode == "play":
         update_range_popup(delta)
         update_range_interaction()
@@ -781,19 +765,18 @@ func update_opponent_health(current, maximum):
     $BossVitals/Bar.max_value = maximum
     $BossVitals/Bar.value = current
 
-func update_mission_controls(mission):
+func update_mission_controls():
     var exploring = mode == "play" and not get_tree().paused
-    house_objective.visible = exploring
-    var offer = mission.interaction() if exploring else {}
+    mission_objective_label.visible = exploring
+    var interactive_scene = yard if yard else house
+    var offer = interactive_scene.interaction() if exploring and interactive_scene else {}
     interaction_button.visible = not offer.empty()
     if not exploring:
         return
-    var objective = YARD_OBJECTIVE if yard else mission.mission_objective()
-    if not yard and $TouchControls.carrying_canister:
-        objective = "Веди правый стик и отпусти для броска. Коснись для удара левой." if mobile else "Потяни мышью и отпусти для броска. Щелчок — удар левой."
-    if house_objective.text != objective:
-        house_objective.text = objective
-        house_objective.rect_size.y = 0
+    var objective = MISSIONS[mission_index()].objective
+    if mission_objective_label.text != objective:
+        mission_objective_label.text = objective
+        mission_objective_label.rect_size.y = 0
     if player.has_node("BasicExosuit"):
         player_label.text = "ПИЛОТ / ЭКЗОКОСТЮМ"
     if not offer.empty():
@@ -935,9 +918,8 @@ func finish_battle(attacker, victory):
     elif training:
         clear_content("ТРЕНИРОВКА  /  ИТОГ БОЯ", "Победа" if victory else "Ты повержен", training.opponent_name())
     else:
-        clear_content("ПАРКОВКА  /  ИТОГ БОЯ", "Босс побеждён" if victory else "Ты повержен", "Артём повержен. У входа в подъезд приходит сообщение." if victory else "Следи за замахом. Принимай удар в блок и отвечай.")
+        clear_content("ПАРКОВКА  /  ИТОГ БОЯ", "Босс побеждён" if victory else "Ты повержен", "")
         if victory:
-            UI.label(content, HOUSE_NOTE, 17).autowrap = true
             UI.button(content, "Продолжить · Жилой дом", self, "open_house", true).grab_focus()
     var continue_story = victory and not training
     var retry = UI.button(content, "Повторить бой", self, "restart_level", not continue_story)

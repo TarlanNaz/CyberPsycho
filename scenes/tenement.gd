@@ -45,7 +45,7 @@ func _ready():
     player.health_floor = 1.0
     var pivot = player.view_pivot
     pivot.get_node("Camera").size = 13.5
-    pivot.follow_bounds = Rect2(-1.2, -3.6, 2.4, 5.4)
+    pivot.follow_bounds = Rect2(-7.5, -4.4, 15, 8.8)
     pivot.global_transform.origin = pivot.follow_target()
     for index in range(FLOORS.size()):
         build_floor(index)

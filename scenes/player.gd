@@ -128,8 +128,31 @@ func _input(event):
 
 func set_touch_aim(direction):
     mouse_aim = false
-    if direction.length() > 0.2:
+    if direction.length() > 0.2 or direction == Vector2.ZERO:
         touch_aim = direction
+
+func touch_attack():
+    # Только касание без направления. Жест для ручного прицела всегда имеет приоритет.
+    if not touch_controls.aimed:
+        touch_aim = nearest_touch_target()
+    start_attack()
+
+func nearest_touch_target():
+    var reach = firearm.profile.reach if firearm else attack_reach
+    var best = Vector2.ZERO
+    var eye = Vector3.UP * 1.2
+    for other in attack_targets():
+        if other == self or not other.combat_enabled or not other.is_visible_in_tree():
+            continue
+        var offset = other.global_transform.origin - global_transform.origin
+        if abs(offset.y) > 0.65 or offset.length() > reach:
+            continue
+        var hit = get_world().direct_space_state.intersect_ray(
+                global_transform.origin + eye, other.global_transform.origin + eye, [self])
+        if hit.get("collider") == other:
+            reach = offset.length()
+            best = Vector2(offset.x, offset.z).normalized()
+    return best
 
 func aim_at_screen(position):
     if not can_act_in_stopped_time():

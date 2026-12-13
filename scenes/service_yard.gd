@@ -149,7 +149,7 @@ func _physics_process(delta):
     if not cleared:
         return
     var before = $Lera.translation
-    $Lera.translation = before.move_toward(WALKWAY_END, delta * 3.5)
+    $Lera.translation = before.move_toward(WALKWAY_END, delta * 2.7)
     $Lera/Pilot.advance_walk(before.distance_to($Lera.translation), delta)
     if action_requested:
         action_requested = false

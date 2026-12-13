@@ -7,7 +7,7 @@ const PARKING_PHOTO = preload("res://assets/menu/arena.png")
 const PARKING_DIALOGUE = preload("res://scenes/parking_dialogue.gd")
 const TRAINING = preload("res://scenes/enemy_training.gd")
 const TOUCH = preload("res://scenes/touch_controls.gd")
-const IMPLANT_BUTTON_SIZE = 56.0
+const IMPLANT_BUTTON_SIZE = 72.0
 const IMPLANT_BUTTON_GAP = 12.0
 const TIME_STOP_STEP = 7
 const TIME_STOP_ACTIVE_STEP = 8
@@ -77,18 +77,18 @@ func build_interface():
     move_child(time_stop_filter, 0)
     time_stop_filter.set_anchors_and_margins_preset(Control.PRESET_WIDE)
     time_stop_filter.hide()
-    opponent_label = UI.label($BossVitals, "ПРОТИВНИК / ЭКЗОКОСТЮМ", 13, UI.MUTED)
-    player_label = UI.label($PlayerVitals, "ПИЛОТ / БЕЗ КОСТЮМА", 13, UI.MUTED)
+    opponent_label = UI.label($BossVitals, "ПРОТИВНИК / ЭКЗОКОСТЮМ", 15)
+    player_label = UI.label($PlayerVitals, "ПИЛОТ / БЕЗ КОСТЮМА", 15)
     player_label.set_anchors_and_margins_preset(Control.PRESET_TOP_RIGHT)
     pause_button = UI.button(self, "", self, "pause_battle")
     pause_button.set_script(preload("res://scenes/pause_icon.gd"))
     pause_button.hint_tooltip = "Пауза"
     pause_button.set_anchors_and_margins_preset(Control.PRESET_CENTER_TOP)
-    pause_button.rect_min_size.x = 64
-    pause_button.margin_left = -32
-    pause_button.margin_right = 32
+    pause_button.rect_min_size = Vector2(76, 60)
+    pause_button.margin_left = -38
+    pause_button.margin_right = 38
     pause_button.margin_top = 20
-    pause_button.margin_bottom = 72
+    pause_button.margin_bottom = 80
     implant_button = UI.button(self, "", self, "request_time_stop")
     implant_button.set_script(preload("res://scenes/time_stop_icon.gd"))
     implant_button.hint_tooltip = "Остановка времени (Q)"
@@ -111,19 +111,31 @@ func build_interface():
     implant_status.set_anchors_and_margins_preset(Control.PRESET_CENTER_TOP)
     implant_status.margin_left = -228
     implant_status.margin_right = 228
-    implant_status.margin_top = 64
+    implant_status.margin_top = 87
     implant_status.hide()
     interaction_button = UI.button(self, "", self, "request_interaction", true)
     interaction_button.focus_mode = Control.FOCUS_NONE
-    interaction_button.set_anchors_and_margins_preset(Control.PRESET_CENTER_BOTTOM)
-    interaction_button.margin_left = -138
-    interaction_button.margin_right = 138
-    interaction_button.margin_top = -86
-    interaction_button.margin_bottom = -28
+    # Кнопка не перемещается под пальцем при смене способа ввода.
+    interaction_button.set_anchors_and_margins_preset(Control.PRESET_BOTTOM_RIGHT)
+    interaction_button.margin_right = -TOUCH.INSET
+    interaction_button.margin_left = -TOUCH.INSET - 268
+    interaction_button.margin_bottom = -TOUCH.INSET - 2 * TOUCH.RADIUS - 14
+    interaction_button.margin_top = interaction_button.margin_bottom - 62
     interaction_button.hide()
-    house_objective = UI.label(self, "", 15)
-    house_objective.rect_position = Vector2(24, 24)
-    house_objective.rect_size.x = 340
+    house_objective = UI.label(self, "", 18)
+    house_objective.rect_position = Vector2(34, 20)
+    house_objective.rect_size.x = 334
+    var note = UI.box(Color(0.04, 0.09, 0.12, 0.88), MENU.TEAL)
+    note.content_margin_left = 12
+    note.content_margin_right = 12
+    note.content_margin_top = 7
+    note.content_margin_bottom = 7
+    note.set_border_width_all(0)
+    note.border_width_left = 4
+    house_objective.add_stylebox_override("normal", note)
+    for caption in [opponent_label, player_label, implant_status, firearm_status]:
+        caption.get_font("font").outline_size = 2
+        caption.get_font("font").outline_color = Color("101920")
     house_objective.autowrap = true
     house_objective.mouse_filter = Control.MOUSE_FILTER_IGNORE
     house_objective.hide()
@@ -518,7 +530,7 @@ func show_help():
         column.add_constant_override("separation", 12)
         panel.add_child(column)
         UI.label(column, device, 13, UI.GOLD)
-        var lines = ["Движение — левый стик", "Направление — потяни справа", "Атака — отпусти правый стик или держи у края", "Рывок — два отклонения стика"] if device == "ТЕЛЕФОН" else ["Движение — WASD / стрелки", "Направление — курсор мыши", "Атака — левая кнопка мыши", "Рывок — два нажатия направления"]
+        var lines = ["Веди пальцем внизу слева, чтобы идти", "Коснись справа для атаки ближней цели", "Потяни справа для ручного прицела", "Держи у края для серии атак", "Рывок — два отклонения левого стика"] if device == "ТЕЛЕФОН" else ["Движение — WASD / стрелки", "Направление — курсор мыши", "Атака — левая кнопка мыши", "Рывок — два нажатия направления"]
         for line in lines:
             UI.label(column, line, 16)
     if training_range:
@@ -591,6 +603,11 @@ func _input(event):
         last_device_mobile = mobile
         if step >= 0:
             update_lesson()
+    if pause_button.visible and event is InputEventScreenTouch and event.pressed \
+            and pause_button.get_global_rect().has_point(event.position):
+        pause_battle()
+        get_tree().set_input_as_handled()
+        return
     if implant_button.visible and event is InputEventScreenTouch and event.pressed \
             and implant_button.get_global_rect().has_point(event.position):
         $TouchControls.show()
@@ -688,6 +705,7 @@ func update_implant_display():
             status = "Враг тоже движется"
     elif not get_tree().get_nodes_in_group("charging_time_stop").empty():
         status = "Враг готовит остановку времени"
+    implant_status.margin_top = 140 if house else 87
     implant_status.text = status
     implant_status.visible = not status.empty()
 
@@ -718,7 +736,7 @@ func update_lesson():
         return
     var titles = ["ДВИЖЕНИЕ", "НАПРАВЛЕНИЕ", "УДАР", "РЫВОК", "БЛОК", "КОНТРАТАКА", "КОНТРАТАКА", "СПАРРИНГ"]
     var quotes = ["«Начнём с движения.»", "«Развернись в другую сторону.»", "«Попробуй удар. Пока можно в воздух.»", "«Теперь резко смени позицию.»", "«Я иду. Смотри на меня и встреть удар защитой.»", "«Выдержал? Теперь отвечай сразу после блока!»", "«Хороший ответ!»", "«А теперь короткий бой. Попробуй меня победить!»"]
-    var hints = ["", "Потяни пальцем справа, чтобы развернуть бойца.", "Отпусти правый стик или отклони его до края для удара.", "Дважды отклони левый стик в одну сторону, возвращая в центр.", "Повернись к сопернику и не атакуй. Блок сработает автоматически.", "Прими удар в блок, затем сразу отпусти правый палец для ответа.", "", "Победи спарринг-партнёра."] if mobile else ["", "Переведи курсор в сторону — боец повернётся за ним.", "Нажми левую кнопку мыши. Можно ударить в воздух.", "Дважды быстро нажми одно направление, отпуская между нажатиями.", "Наведи курсор на соперника и не атакуй. Блок сработает автоматически.", "Прими удар в блок и сразу нажми левую кнопку мыши.", "", "Победи спарринг-партнёра."]
+    var hints = ["", "Потяни пальцем справа, чтобы развернуть бойца.", "Отпусти для удара. Касание справа без свайпа выбирает ближайшую цель.", "Дважды отклони левый стик в одну сторону, возвращая в центр.", "Повернись к сопернику и не атакуй. Блок сработает автоматически.", "Прими удар в блок, затем сразу отпусти правый палец для ответа.", "", "Победи спарринг-партнёра."] if mobile else ["", "Переведи курсор в сторону — боец повернётся за ним.", "Нажми левую кнопку мыши. Можно ударить в воздух.", "Дважды быстро нажми одно направление, отпуская между нажатиями.", "Наведи курсор на соперника и не атакуй. Блок сработает автоматически.", "Прими удар в блок и сразу нажми левую кнопку мыши.", "", "Победи спарринг-партнёра."]
     var lesson_index = 7 if step == SPARRING_STEP else step
     lesson_title.text = "ТРЕНИРОВКА  /  %s" % titles[lesson_index]
     lesson_quote.text = quotes[lesson_index]
@@ -726,7 +744,7 @@ func update_lesson():
     if step == 0:
         var names = ["влево", "вправо", "вверх", "вниз"]
         var keys = ["A", "D", "W", "S"]
-        var opening = "Двигай левый джойстик, чтобы ходить." if mobile else "Двигайся клавишами WASD или стрелками."
+        var opening = "Веди пальцем внизу слева, чтобы идти." if mobile else "Двигайся клавишами WASD или стрелками."
         var movement_quotes = ["«%s Для начала пройди влево.»" % opening, "«Уже лучше. А теперь вправо.»", "«Хорошо. Теперь пройди вверх.»", "«И обратно — вниз. Не стой столбом.»"]
         lesson_quote.text = movement_quotes[movement_step]
         var instruction = "Отклони левый джойстик " + names[movement_step] if mobile else "Нажми %s или стрелку %s" % [keys[movement_step], names[movement_step]]
@@ -767,7 +785,10 @@ func update_mission_controls(mission):
     interaction_button.visible = not offer.empty()
     if not exploring:
         return
-    house_objective.text = mission.mission_objective()
+    var objective = mission.mission_objective()
+    if house_objective.text != objective:
+        house_objective.text = objective
+        house_objective.rect_size.y = 0
     if player.has_node("BasicExosuit"):
         player_label.text = "ПИЛОТ / ЭКЗОКОСТЮМ"
     if not offer.empty():
@@ -826,17 +847,20 @@ func build_range_display():
     training_range.connect("loadout_changed", self, "update_range_loadout")
     update_range_loadout()
 
-    interaction_button.margin_left = -171
-    interaction_button.margin_right = 171
+    interaction_button.set_anchors_and_margins_preset(Control.PRESET_CENTER_BOTTOM)
+    interaction_button.margin_left = -207
+    interaction_button.margin_right = 135
+    interaction_button.margin_top = -90
+    interaction_button.margin_bottom = -28
     interaction_button.add_stylebox_override("disabled", MENU.box(Color("253239"), Color("566e77")))
     interaction_button.add_color_override("font_color_disabled", UI.MUTED)
-    range_detail = UI.label(self, "", 16)
+    range_detail = UI.label(self, "", 15)
     range_detail.align = Label.ALIGN_CENTER
     range_detail.get_font("font").outline_size = 3
     range_detail.get_font("font").outline_color = Color("10171c")
     range_detail.set_anchors_and_margins_preset(Control.PRESET_CENTER_BOTTOM)
-    range_detail.margin_left = -260
-    range_detail.margin_right = 260
+    range_detail.margin_left = -254
+    range_detail.margin_right = 180
     range_detail.margin_top = -113
     range_detail.margin_bottom = -88
     range_detail.hide()

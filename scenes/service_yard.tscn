@@ -48,4 +48,4 @@ translation = Vector3( 3, 0, -3.8 )
 paint_color = Color( 0.78, 0.28, 0.09, 1 )
 
 [node name="Lera" parent="." instance=ExtResource( 5 )]
-translation = Vector3( -11.5, 0, 7 )
+translation = Vector3( -11.5, 0, 3.5 )

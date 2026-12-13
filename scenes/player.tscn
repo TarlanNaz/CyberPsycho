@@ -100,7 +100,7 @@ mouse_filter = 2
 script = ExtResource( 3 )
 
 [connection signal="aim_changed" from="HUD/TouchControls" to="." method="set_touch_aim"]
-[connection signal="attack_requested" from="HUD/TouchControls" to="." method="start_attack"]
+[connection signal="attack_requested" from="HUD/TouchControls" to="." method="touch_attack"]
 [connection signal="dash_requested" from="HUD/TouchControls" to="." method="request_dash"]
 
 
